@@ -4,11 +4,6 @@
     "useDefineForClassFields": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "baseUrl": ".",
-    "paths": {
-      "@squirtles331/vue3-plugin-print": ["src/index.ts"],
-      "@squirtles331/vue3-plugin-print/style.css": ["src/styles/library.scss"]
-    },
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
     "strict": true,
@@ -33,10 +28,6 @@
     "test/**/*.ts",
     "scripts/**/*.ts",
     "scripts/**/*.mts",
-    "docs/.vitepress/**/*.ts",
-    "docs/.vitepress/**/*.vue",
-    "examples/docs/**/*.ts",
-    "examples/docs/**/*.vue",
     "*.ts",
     "*.cts"
   ],

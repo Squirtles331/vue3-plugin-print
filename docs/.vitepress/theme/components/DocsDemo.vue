@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<{
 })
 
 const loaded = ref(false)
-const demoBase = computed(() => withBase('/demo/'))
+const demoBase = computed(() => import.meta.env.DEV ? 'http://localhost:5174/' : withBase('/demo/'))
 const demoUrl = computed(() => `${demoBase.value}?scenario=${encodeURIComponent(props.scenario)}`)
 const embedUrl = computed(() => `${demoUrl.value}&embed=1`)
 const imageUrl = computed(() => withBase(props.image))

@@ -4,6 +4,7 @@ node_modules/
 # Build output
 dist/
 demo-dist/
+docs-demo-dist/
 dist-ssr/
 docs/.vitepress/cache/
 docs/.vitepress/dist/

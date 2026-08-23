@@ -35,11 +35,9 @@ export default defineConfig({
     port: 5173,
   },
   resolve: {
-    alias: [
-      { find: '@squirtles331/vue3-plugin-print/style.css', replacement: fileURLToPath(new URL('./src/styles/library.scss', import.meta.url)) },
-      { find: '@squirtles331/vue3-plugin-print', replacement: fileURLToPath(new URL('./src/index.ts', import.meta.url)) },
-      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
-    ],
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
   },
   build: {
     outDir: 'demo-dist',

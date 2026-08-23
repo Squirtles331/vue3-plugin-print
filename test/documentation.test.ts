@@ -140,9 +140,10 @@ it('keeps the official-style information architecture and every element referenc
 })
 
 it('keeps runnable scenario ids, typed examples, and documentation links synchronized', () => {
-  const scenarioRegistry = readFileSync('src/demo/scenarioRegistry.ts', 'utf8')
+  const scenarioRegistry = readFileSync('docs-demo/scenarioRegistry.ts', 'utf8')
   const config = readFileSync('docs/.vitepress/config.ts', 'utf8')
   const libraryBuildConfig = readFileSync('tsconfig.build.json', 'utf8')
+  const docsTypeConfig = readFileSync('tsconfig.docs.json', 'utf8')
   const expectedScenarios = [
     'first-print',
     'order-template',
@@ -157,11 +158,41 @@ it('keeps runnable scenario ids, typed examples, and documentation links synchro
     assert.match(scenarioRegistry, new RegExp(`'${escapePattern(scenario)}'`), `Missing scenario: ${scenario}`)
     assert.match(readFileSync('docs/playground.md', 'utf8'), new RegExp(escapePattern(scenario)), `Playground must link to ${scenario}`)
   }
-  assert.match(readFileSync('src/demo/DemoShell.vue', 'utf8'), /query\.get\('embed'\) === '1'/)
-  assert.match(readFileSync('tsconfig.json', 'utf8'), /examples\/docs\/\*\*\/\*\.vue/)
-  assert.match(libraryBuildConfig, /"src\/demo\/\*\*\/\*"/, 'Library declarations must exclude the demo application and its external examples.')
+  assert.match(readFileSync('docs-demo/App.vue', 'utf8'), /query\.get\('embed'\) === '1'/)
+  assert.match(docsTypeConfig, /examples\/docs\/\*\*\/\*\.vue/)
+  assert.match(docsTypeConfig, /docs-demo\/\*\*\/\*\.vue/)
+  assert.doesNotMatch(libraryBuildConfig, /docs-demo/, 'Library declarations must not include the documentation demo application.')
   assert.doesNotMatch(libraryBuildConfig, /"examples\/docs/, 'Library declarations must not include documentation examples.')
   assert.match(config, /\/recipes\//)
+})
+
+it('keeps the product demo independent from the VitePress documentation experience', () => {
+  const app = readFileSync('src/App.vue', 'utf8')
+  const rootViteConfig = readFileSync('vite.config.ts', 'utf8')
+  const scripts = readFileSync('package.json', 'utf8')
+  assert.match(app, /import PrintDesigner from '.\/print-designer\/index\.vue'/)
+  assert.match(app, /<PrintDesigner height="100dvh" \/>/)
+  assert.equal(existsSync('src/demo/DemoShell.vue'), false, 'Documentation scenario components must not live under src/.')
+  assert.equal(existsSync('src/demo/scenarioRegistry.ts'), false, 'Documentation scenario registries must not live under src/.')
+  assert.doesNotMatch(rootViteConfig, /@squirtles331\/vue3-plugin-print/, 'The root Vite app must not resolve documentation consumer aliases.')
+  for (const script of ['docs-demo:dev', 'build:docs-demo', 'typecheck:docs']) {
+    assert.match(scripts, new RegExp(escapePattern(script)), `Missing isolated documentation script: ${script}`)
+  }
+})
+
+it('uses a custom home and layout while retaining VitePress native behavior', () => {
+  const home = readFileSync('docs/index.md', 'utf8')
+  const theme = readFileSync('docs/.vitepress/theme/index.ts', 'utf8')
+  const layout = readFileSync('docs/.vitepress/theme/components/DocsLayout.vue', 'utf8')
+  const config = readFileSync('docs/.vitepress/config.ts', 'utf8')
+  assert.match(home, /<DocsHome \/>/)
+  assert.doesNotMatch(home, /^hero:/m)
+  assert.doesNotMatch(home, /^features:/m)
+  assert.match(theme, /Layout: DocsLayout/)
+  assert.match(layout, /DefaultTheme/)
+  for (const route of ['/guide/', '/manual/', '/elements/', '/api/', '/recipes/', '/resources/', '/releases/']) {
+    assert.match(config, new RegExp(`'${escapePattern(route)}'`), `Missing contextual sidebar for ${route}`)
+  }
 })
 
 it('documents the complete public component API without claiming unsupported output', () => {

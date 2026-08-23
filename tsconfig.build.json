@@ -9,5 +9,5 @@
     "emitDeclarationOnly": true
   },
   "include": ["auto-imports.d.ts", "src/**/*.ts", "src/**/*.vue"],
-  "exclude": ["src/main.ts", "src/App.vue", "src/demo/**/*"]
+  "exclude": ["src/main.ts", "src/App.vue"]
 }

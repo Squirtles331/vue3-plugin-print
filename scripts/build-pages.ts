@@ -18,7 +18,7 @@ function joinBase(base: string, child: string): string {
 }
 const pagesBase = normalizeBase(process.env.VITEPRESS_BASE || process.env.VITE_BASE_URL)
 const docsDist = resolve('docs', '.vitepress', 'dist')
-const demoDist = resolve('demo-dist')
+const demoDist = resolve('docs-demo-dist')
 const demoTarget = resolve(docsDist, 'demo')
 rmSync(docsDist, { recursive: true, force: true })
 rmSync(demoDist, { recursive: true, force: true })
@@ -29,7 +29,7 @@ execFileSync(process.execPath, [npmCli, 'run', 'docs:build'], {
   },
   stdio: 'inherit',
 })
-execFileSync(process.execPath, [npmCli, 'run', 'build:demo', '--', '--mode', 'github-pages'], {
+execFileSync(process.execPath, [npmCli, 'run', 'build:docs-demo', '--', '--mode', 'github-pages'], {
   env: {
     ...process.env,
     VITE_BASE_URL: joinBase(pagesBase, 'demo'),

@@ -1,0 +1,25 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@squirtles331/vue3-plugin-print": ["src/index.ts"],
+      "@squirtles331/vue3-plugin-print/style.css": ["src/styles/library.scss"]
+    },
+    "noEmit": true
+  },
+  "include": [
+    "auto-imports.d.ts",
+    "docs/.vitepress/**/*.ts",
+    "docs/.vitepress/**/*.vue",
+    "docs-demo/**/*.ts",
+    "docs-demo/**/*.vue",
+    "examples/docs/**/*.ts",
+    "examples/docs/**/*.vue",
+    "vite.docs-demo.config.ts"
+  ],
+  "exclude": ["node_modules", "dist", "demo-dist", "docs-demo-dist", ".tmp", "openspec"],
+  "vueCompilerOptions": {
+    "strictTemplates": true
+  }
+}

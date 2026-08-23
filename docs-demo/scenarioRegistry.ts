@@ -1,12 +1,12 @@
 import type { Component } from 'vue'
-import ControlledTemplateExample from '../../examples/docs/ControlledTemplateExample.vue'
-import DispatchBarcodeExample from '../../examples/docs/DispatchBarcodeExample.vue'
-import ErrorHandlingExample from '../../examples/docs/ErrorHandlingExample.vue'
-import FirstPrintExample from '../../examples/docs/FirstPrintExample.vue'
-import LongTableExample from '../../examples/docs/LongTableExample.vue'
-import OrderTemplateExample from '../../examples/docs/OrderTemplateExample.vue'
-import RepositoryExample from '../../examples/docs/RepositoryExample.vue'
-import ShelfLabelsExample from '../../examples/docs/ShelfLabelsExample.vue'
+import ControlledTemplateExample from '../examples/docs/ControlledTemplateExample.vue'
+import DispatchBarcodeExample from '../examples/docs/DispatchBarcodeExample.vue'
+import ErrorHandlingExample from '../examples/docs/ErrorHandlingExample.vue'
+import FirstPrintExample from '../examples/docs/FirstPrintExample.vue'
+import LongTableExample from '../examples/docs/LongTableExample.vue'
+import OrderTemplateExample from '../examples/docs/OrderTemplateExample.vue'
+import RepositoryExample from '../examples/docs/RepositoryExample.vue'
+import ShelfLabelsExample from '../examples/docs/ShelfLabelsExample.vue'
 
 export const SCENARIO_IDS = [
   'first-print',
