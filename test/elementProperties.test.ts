@@ -53,7 +53,8 @@ it('all supported data-aware elements resolve runtime values and preserve struct
 it('property capability validation rejects invalid machine-code, binding, table, and label values', () => {
   assert.match(required(validateElementProperty('barcode', 'props', 'format', 'UNKNOWN')), /format/)
   assert.match(required(validateElementProperty('image', 'root', 'variable', 'bad path!')), /binding/)
-  assert.match(required(validateElementProperty('table', 'props', 'columns', [])), /column/)
+  assert.equal(validateElementProperty('table', 'props', 'columns', []), null)
+  assert.match(required(validateElementProperty('table', 'props', 'columns', {})), /array/)
   assert.match(required(validateElementProperty('multiLabel', 'props', 'rows', 0)), /rows/)
   assert.equal(validateElementProperty('qrcode', 'props', 'eccLevel', 'H'), null)
 })

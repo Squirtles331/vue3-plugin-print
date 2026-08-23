@@ -163,8 +163,11 @@ function isValidColor(value: string): boolean {
   return !value || value === 'transparent' || /^#[\da-f]{3,8}$/i.test(value) || /^rgba?\([^\n]+\)$/i.test(value)
 }
 function validateTableColumns(value: unknown): string {
-  if (!Array.isArray(value) || !value.length) {
-    return 'Table requires at least one column.'
+  if (!Array.isArray(value)) {
+    return 'Table columns must be an array.'
+  }
+  if (!value.length) {
+    return ''
   }
   if (value.length > 100 || value.some(column => !isRecord(column) || typeof column.key !== 'string' || !column.key.trim())) {
     return 'Each table column requires a key and at most 100 columns are allowed.'

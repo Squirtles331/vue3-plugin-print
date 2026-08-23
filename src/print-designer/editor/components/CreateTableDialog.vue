@@ -14,7 +14,7 @@ const props = defineProps({
   },
 })
 const emit = defineEmits<{ confirm: [result: CreateTableResult], cancel: [] }>()
-export interface CreateTableResult { mode: TableInsertMode, columnCount: number, rowCount: number }
+export interface CreateTableResult { mode: TableInsertMode, columnCount?: number, rowCount: number }
 const mode = ref<TableInsertMode>(DEFAULT_TABLE_INSERT_MODE)
 const columnCount = ref(DEFAULT_TABLE_INSERT_COLUMN_COUNT)
 const rowCount = ref(DEFAULT_TABLE_INSERT_ROW_COUNT)
@@ -35,11 +35,14 @@ function normalizeCount(value: unknown, fallback: number): number {
 }
 function confirm() {
   const fallbackRowCount = defaultRowCountForMode(mode.value)
-  emit('confirm', {
+  const result: CreateTableResult = {
     mode: mode.value,
-    columnCount: normalizeCount(columnCount.value, DEFAULT_TABLE_INSERT_COLUMN_COUNT),
     rowCount: normalizeCount(rowCount.value, fallbackRowCount),
-  })
+  }
+  if (mode.value === TABLE_INSERT_MODES.SAMPLE) {
+    result.columnCount = normalizeCount(columnCount.value, DEFAULT_TABLE_INSERT_COLUMN_COUNT)
+  }
+  emit('confirm', result)
 }
 function onDialogVisibleChange(value: boolean): void {
   if (!value) {
@@ -83,7 +86,7 @@ watch(mode, (value) => {
         </PdRadioGroup>
       </div>
 
-      <label class="create-table-dialog__field">
+      <label v-if="mode === TABLE_INSERT_MODES.SAMPLE" class="create-table-dialog__field">
         <span>列数</span>
         <PdInputNumber v-model="columnCount" :min="1" :step="1" />
       </label>

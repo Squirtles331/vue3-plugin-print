@@ -8,7 +8,7 @@ import { nextTick } from 'vue'
 import TableElement from '../src/print-designer/components/elements/TableElement.vue'
 import { createElement } from '../src/print-designer/core/elementFactory.js'
 import { buildTableInsertOverrides, TABLE_INSERT_MODES } from '../src/print-designer/core/tableInsertBuilder.js'
-import { normalizeTableRows } from '../src/print-designer/core/tableModel.js'
+import { insertTableColumn, normalizeTableRows } from '../src/print-designer/core/tableModel.js'
 import { useEditorDocumentStore } from '../src/print-designer/editor/stores/documentStore.js'
 import { useEditorHistoryStore } from '../src/print-designer/editor/stores/historyStore.js'
 import { useEditorSelectionStore } from '../src/print-designer/editor/stores/selectionStore.js'
@@ -88,15 +88,23 @@ it('table element keeps bindings and resolves formatted nested values', () => {
   ])
   wrapper.unmount()
 })
-it('custom blank-table preset renders as a headerless 5 by 10 grid', () => {
+it('custom blank-table preset prompts for columns and renders a grid after adding the first column', () => {
   const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM })
   const object = createTableObject({ props: custom.props, editorHints: custom.editorHints })
   const wrapper = mountTable(object)
-  assert.equal(wrapper.find('thead').exists(), false)
-  assert.equal(wrapper.find('tfoot').exists(), false)
-  assert.equal(wrapper.findAll('tbody tr').length, 10)
-  assert.equal(wrapper.findAll('tbody td').length, 50)
+  assert.equal(wrapper.find('.pd-table-element__empty').text(), '请先配置表格列')
+  assert.equal(wrapper.find('.pd-table-element__table').exists(), false)
   wrapper.unmount()
+
+  const inserted = insertTableColumn(custom.props.columns, custom.props.sampleData, custom.props.footerData, 0)
+  const configuredObject = createTableObject({
+    props: { ...custom.props, columns: inserted.columns, sampleData: inserted.sampleData, footerData: inserted.footerData },
+    editorHints: custom.editorHints,
+  })
+  const configuredWrapper = mountTable(configuredObject)
+  assert.equal(configuredWrapper.findAll('tbody tr').length, 10)
+  assert.equal(configuredWrapper.findAll('tbody td').length, 10)
+  configuredWrapper.unmount()
 })
 it('selected table edits only design sample data and creates an undoable command', async () => {
   const object = createTableObject({

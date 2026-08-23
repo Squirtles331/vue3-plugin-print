@@ -71,6 +71,14 @@ it('runtime table uses a single preview placeholder row and omits it when printi
   preview.unmount()
   printed.unmount()
 })
+it('runtime printing leaves an unconfigured table empty', () => {
+  const document = createTableDocument({ columns: [], sampleData: [], footerData: [], showHeader: false, showFooter: false, autoPaginate: true })
+  const printed = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode: 'print' } })
+  assert.equal(printed.findAll('.runtime-table thead th').length, 0)
+  assert.equal(printed.findAll('.runtime-table tbody tr').length, 0)
+  assert.equal(printed.findAll('.runtime-table tfoot td').length, 0)
+  printed.unmount()
+})
 it('runtime pagination keeps a merged row group in one table fragment', () => {
   const document = createTableDocument({
     columns: [{ key: 'name' }, { key: 'amount' }],

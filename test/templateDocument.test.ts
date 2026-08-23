@@ -26,25 +26,35 @@ it('new elements reserve business data for table line-item presets only', () => 
   assert.equal(labels.props.dataVariable, '')
   assert.deepEqual(labels.props.sampleData, [])
 })
-it('custom table insert keeps structural dimensions without sample data', () => {
+it('custom table insert keeps row dimensions without column configuration or sample data', () => {
   const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM, columnCount: 3, rowCount: 4 })
-  assert.equal(custom.props.columns.length, 3)
+  assert.deepEqual(custom.props.columns, [])
   assert.deepEqual(custom.props.sampleData, [])
   assert.deepEqual(custom.props.footerData, [])
   assert.equal(custom.props.showHeader, false)
   assert.equal(custom.props.showFooter, false)
   assert.equal(custom.props.rowHeight, 13)
   assert.equal(custom.editorHints.rowCount, 4)
+  assert.equal(custom.width, 180)
 })
-it('default custom table is a 5 by 10 headerless grid sized like the blank-grid preset', () => {
+it('default custom table is an empty column configuration sized like the blank-grid preset', () => {
   const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM })
-  assert.equal(custom.props.columns.length, 5)
+  assert.deepEqual(custom.props.columns, [])
   assert.equal(custom.editorHints.rowCount, 10)
   assert.equal(custom.props.showHeader, false)
   assert.equal(custom.props.showFooter, false)
   assert.equal(custom.props.rowHeight, 13)
   assert.equal(custom.width, 180)
   assert.equal(custom.height, 130)
+})
+it('empty table column configurations serialize as valid templates', () => {
+  const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM })
+  const document = createBlankTemplateDocument({
+    pages: [{ id: 'page-1', title: 'Page 1', elements: [createElement('table', { id: 'blank-table', pageId: 'page-1', ...custom })] }],
+  })
+  const serialized = serializeTemplateDocument(document)
+  assert.equal(serialized.valid, true, JSON.stringify(serialized.issues))
+  assert.deepEqual(required(serialized.document, 'Expected serialized template document.').pages[0]?.elements[0]?.props.columns, [])
 })
 it('normalizes v2 table data into the safe editable cell model', () => {
   const result = serializeTemplateDocument({
