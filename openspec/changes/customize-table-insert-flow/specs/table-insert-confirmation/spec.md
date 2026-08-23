@@ -24,6 +24,11 @@ The system SHALL allow the user to create either a sample-data table or a custom
 - **AND WHEN** the user confirms
 - **THEN** the inserted table MUST use the fixed five-column, 26-row demonstration preset
 
+#### Scenario: Preview and print the sample-data table
+- **WHEN** the fixed sample-data preset is rendered in runtime preview or final print
+- **THEN** its 26 rows MUST be split across multiple printed pages without row loss
+- **AND** each page MUST render the configured repeated table header and summary footer
+
 #### Scenario: Create custom empty table
 - **WHEN** the user selects the custom table option
 - **THEN** the dialog MUST show required row-count and column-count inputs defaulting to ten rows and five columns

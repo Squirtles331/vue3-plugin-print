@@ -13,6 +13,7 @@ export const DEFAULT_TABLE_INSERT_COLUMN_COUNT = 5
 export const DEFAULT_TABLE_INSERT_ROW_COUNT = 26
 export const DEFAULT_CUSTOM_TABLE_INSERT_ROW_COUNT = 10
 const SAMPLE_TABLE_ROW_HEIGHT = 6
+const SAMPLE_TABLE_FRAGMENT_ROW_COUNT = 15
 const CUSTOM_TABLE_ROW_HEIGHT = 13
 const DEFAULT_TABLE_COLUMN_WIDTH = 36
 const LINE_ITEM_COLUMNS: readonly TableColumn[] = [
@@ -85,9 +86,10 @@ function createInsertedTableSize(columnCount: number, rowCount: number, footerRo
   const isCustom = mode === TABLE_INSERT_MODES.CUSTOM
   const headerHeight = isCustom ? 0 : 7
   const footerHeight = isCustom ? 0 : footerRowCount * 7
+  const fragmentRowCount = isCustom ? rowCount : Math.min(rowCount, SAMPLE_TABLE_FRAGMENT_ROW_COUNT)
   return {
     width: Math.min(220, Math.max(120, columnCount * DEFAULT_TABLE_COLUMN_WIDTH)),
-    height: Math.min(220, Math.max(48, headerHeight + rowCount * rowHeight + footerHeight)),
+    height: Math.min(220, Math.max(48, headerHeight + fragmentRowCount * rowHeight + footerHeight)),
   }
 }
 export function buildTableInsertOverrides(config: TableInsertConfig = {}) {

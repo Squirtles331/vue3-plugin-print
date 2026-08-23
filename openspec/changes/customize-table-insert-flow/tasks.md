@@ -34,3 +34,7 @@
 - [x] 6.2 Update the dialog result contract and visibility rules for sample and custom insertion modes.
 - [x] 6.3 Build custom editable columns from the selected dimensions while retaining columnless-template compatibility.
 - [x] 6.4 Add dialog, builder, rendering, and serialization regressions and run full validation.
+
+## 7. Sample-Data Print Pagination
+
+- [x] 7.1 Bound the sample preset to one table-fragment height and add runtime preview/print coverage for repeated headers, summaries, and lossless multi-page rows.

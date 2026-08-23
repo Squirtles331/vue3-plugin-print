@@ -63,6 +63,23 @@ it('runtime table summaries use fragment rows for page totals and all rows for g
   assert.deepEqual(required(pages[1]).findAll('tfoot td').map(cell => cell.text()), ['Summary', '3', '60.00'])
   wrapper.unmount()
 })
+it('sample-data table previews and prints its fixed rows across repeated page fragments', () => {
+  const sample = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.SAMPLE })
+  const document = createTableDocument(sample.props, sample.editorHints)
+  const element = required(required(document.pages[0]).elements[0])
+  element.width = sample.width
+  element.height = sample.height
+  for (const mode of ['preview', 'print'] as const) {
+    const wrapper = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode } })
+    const pages = wrapper.findAll('.runtime-page')
+    assert.equal(pages.length, 2)
+    assert.deepEqual(pages.map(page => page.findAll('tbody tr').length), [15, 11])
+    assert.deepEqual(pages.map(page => page.findAll('thead tr').length), [1, 1])
+    assert.deepEqual(pages.map(page => page.findAll('tfoot tr').length), [3, 3])
+    assert.deepEqual(pages.flatMap(page => page.findAll('tbody tr').map(row => required(row.find('td')).text())), Array.from({ length: 26 }, (_, index) => String(index + 1)))
+    wrapper.unmount()
+  }
+})
 it('runtime table uses a single preview placeholder row and omits it when printing', () => {
   const document = createTableDocument({ columns: [{ key: 'name' }], sampleData: [], footerData: [], showFooter: false, autoPaginate: true })
   const preview = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode: 'preview' } })

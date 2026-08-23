@@ -81,6 +81,8 @@ Virtual cells will not support cell editing or column resizing. Row resizing rem
 
 The sample-data mode will not expose row or column inputs. It will always create the maintained five-column, 26-row line-item preset so the demonstration remains internally consistent with its summaries. The custom mode will expose both inputs, defaulting to five columns and ten rows, and will normalize both values to positive integers before insertion.
 
+The sample preset's authored height represents one print fragment rather than the full height of all 26 rows. It reserves room for the repeated header, 15 body rows, and all summary rows, so preview and final print visibly split the maintained sample data across two pages without dropping rows. Custom-table height continues to follow its configured design-time row count.
+
 The confirmation result will be a discriminated union: sample confirmation carries only its mode, while custom confirmation carries its selected row and column counts. This prevents irrelevant sample dimensions from leaking into the insertion builder.
 
 ### 6. Remove fake-data fallback from canvas rendering
