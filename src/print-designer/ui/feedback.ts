@@ -1,9 +1,41 @@
 const MESSAGE_DURATION = 2600
-function ensureMessageRoot() {
+type MessageType = 'success' | 'warning' | 'error' | 'info'
+interface MessageApi {
+  success: (message: unknown) => void
+  warning: (message: unknown) => void
+  error: (message: unknown) => void
+  info: (message: unknown) => void
+}
+interface DialogBaseOptions {
+  title: unknown
+  message: unknown
+  type?: MessageType
+  inputValue?: string
+  inputPattern?: RegExp | null
+  inputErrorMessage?: string
+}
+interface ConfirmDialogOptions extends DialogBaseOptions {
+  prompt?: false
+}
+interface PromptDialogOptions extends DialogBaseOptions {
+  prompt: true
+}
+interface MessageBoxOptions {
+  type?: MessageType
+}
+interface PromptOptions extends MessageBoxOptions {
+  inputValue?: string
+  inputPattern?: RegExp
+  inputErrorMessage?: string
+}
+interface PromptResult {
+  value: string
+}
+function ensureMessageRoot(): HTMLDivElement | null {
   if (typeof document === 'undefined') {
     return null
   }
-  let root = document.querySelector('.pd-message-root')
+  let root = document.querySelector<HTMLDivElement>('.pd-message-root')
   if (!root) {
     root = document.createElement('div')
     root.className = 'pd-message-root'
@@ -11,7 +43,7 @@ function ensureMessageRoot() {
   }
   return root
 }
-function showMessage(type, message) {
+function showMessage(type: MessageType, message: unknown): void {
   const text = String(message || '')
   const root = ensureMessageRoot()
   if (!root) {
@@ -28,14 +60,16 @@ function showMessage(type, message) {
     node.remove()
   }, MESSAGE_DURATION)
 }
-export const PdMessage = {
-  success(message) { showMessage('success', message) },
-  warning(message) { showMessage('warning', message) },
-  error(message) { showMessage('error', message) },
-  info(message) { showMessage('info', message) },
+export const PdMessage: MessageApi = {
+  success(message: unknown) { showMessage('success', message) },
+  warning(message: unknown) { showMessage('warning', message) },
+  error(message: unknown) { showMessage('error', message) },
+  info(message: unknown) { showMessage('info', message) },
 }
-function createDialog({ title, message, type = 'info', prompt = false, inputValue = '', inputPattern = null, inputErrorMessage = '' }) {
-  return new Promise((resolve, reject) => {
+function createDialog(options: PromptDialogOptions): Promise<PromptResult>
+function createDialog(options: ConfirmDialogOptions): Promise<void>
+function createDialog({ title, message, type = 'info', prompt = false, inputValue = '', inputPattern = null, inputErrorMessage = '' }: PromptDialogOptions | ConfirmDialogOptions): Promise<PromptResult | void> {
+  return new Promise<PromptResult | void>((resolve, reject) => {
     if (typeof document === 'undefined') {
       reject('cancel')
       return
@@ -55,25 +89,32 @@ function createDialog({ title, message, type = 'info', prompt = false, inputValu
       </section>
     `
     document.body.appendChild(host)
-    const titleNode = host.querySelector('.pd-message-box__title')
-    const messageNode = host.querySelector('.pd-message-box__message')
-    const inputNode = host.querySelector('.pd-message-box__input')
-    const errorNode = host.querySelector('.pd-message-box__error')
-    titleNode.textContent = title || '确认'
-    messageNode.textContent = message || ''
+    const titleNode = host.querySelector<HTMLElement>('.pd-message-box__title')
+    const messageNode = host.querySelector<HTMLElement>('.pd-message-box__message')
+    const inputNode = host.querySelector<HTMLInputElement>('.pd-message-box__input')
+    const errorNode = host.querySelector<HTMLElement>('.pd-message-box__error')
+    const cancelButton = host.querySelector<HTMLButtonElement>('.pd-message-box__cancel')
+    const confirmButton = host.querySelector<HTMLButtonElement>('.pd-message-box__confirm')
+    if (!titleNode || !messageNode || !errorNode || !cancelButton || !confirmButton) {
+      host.remove()
+      reject(new Error('Unable to create message dialog.'))
+      return
+    }
+    titleNode.textContent = String(title || '确认')
+    messageNode.textContent = String(message || '')
     if (inputNode) {
       inputNode.value = inputValue || ''
       inputNode.focus()
     }
-    const close = () => {
+    const close = (): void => {
       host.remove()
       window.removeEventListener('keydown', onKeyDown)
     }
-    const cancel = () => {
+    const cancel = (): void => {
       close()
       reject('cancel')
     }
-    const confirm = () => {
+    const confirm = (): void => {
       if (inputNode && inputPattern && !inputPattern.test(inputNode.value)) {
         errorNode.textContent = inputErrorMessage || '输入内容无效'
         return
@@ -82,7 +123,7 @@ function createDialog({ title, message, type = 'info', prompt = false, inputValu
       close()
       resolve(value)
     }
-    function onKeyDown(event) {
+    function onKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') {
         cancel()
       }
@@ -90,24 +131,24 @@ function createDialog({ title, message, type = 'info', prompt = false, inputValu
         confirm()
       }
     }
-    host.querySelector('.pd-message-box__cancel').addEventListener('click', cancel)
-    host.querySelector('.pd-message-box__confirm').addEventListener('click', confirm)
+    cancelButton.addEventListener('click', cancel)
+    confirmButton.addEventListener('click', confirm)
     window.addEventListener('keydown', onKeyDown)
   })
 }
 export const PdMessageBox = {
-  confirm(message, title, options = {}) {
+  confirm(message: unknown, title: unknown, options: MessageBoxOptions = {}): Promise<void> {
     return createDialog({ title, message, type: options.type || 'warning' })
   },
-  prompt(message, title, options = {}) {
+  prompt(message: unknown, title: unknown, options: PromptOptions = {}): Promise<PromptResult> {
     return createDialog({
       title,
       message,
       type: options.type || 'info',
       prompt: true,
-      inputValue: options.inputValue,
-      inputPattern: options.inputPattern,
-      inputErrorMessage: options.inputErrorMessage,
+      inputValue: options.inputValue ?? '',
+      inputPattern: options.inputPattern ?? null,
+      inputErrorMessage: options.inputErrorMessage ?? '',
     })
   },
 }

@@ -1,25 +1,36 @@
 <script setup lang="ts">
 import JsBarcode from 'jsbarcode'
 
-const props = defineProps({
-  value: { type: String, default: '' },
-  status: { type: String, default: 'empty' },
-  format: { type: String, default: 'CODE128' },
-  showValue: { type: Boolean, default: true },
-  foreground: { type: String, default: '#111827' },
-  background: { type: String, default: '#ffffff' },
-  margin: { type: Number, default: 0 },
-  textMargin: { type: Number, default: 2 },
-  textFontSize: { type: Number, default: 10 },
-  mode: { type: String, default: 'preview' },
+const props = withDefaults(defineProps<{
+  value?: string
+  status?: string
+  format?: string
+  showValue?: boolean
+  foreground?: string
+  background?: string
+  margin?: number
+  textMargin?: number
+  textFontSize?: number
+  mode?: 'preview' | 'print'
+}>(), {
+  value: '',
+  status: 'empty',
+  format: 'CODE128',
+  showValue: true,
+  foreground: '#111827',
+  background: '#ffffff',
+  margin: 0,
+  textMargin: 2,
+  textFontSize: 10,
+  mode: 'preview',
 })
-const svgRef = ref(null)
+const svgRef = ref<SVGSVGElement | null>(null)
 const error = ref('')
-const runtimeStatus = ref('empty')
+const runtimeStatus = ref<'empty' | 'pending' | 'ready' | 'error'>('empty')
 const hasValue = computed(() => !!props.value && !['empty', 'missing'].includes(props.status))
 const placeholder = computed(() => (props.status === 'missing' ? props.value : 'Unbound barcode'))
-function machineColor(value, fallback) { return typeof value === 'string' && /^#[\da-f]{3,8}$/i.test(value) ? value : fallback }
-async function render() {
+function machineColor(value: unknown, fallback: string): string { return typeof value === 'string' && /^#[\da-f]{3,8}$/i.test(value) ? value : fallback }
+async function render(): Promise<void> {
   error.value = ''
   if (!hasValue.value) {
     runtimeStatus.value = 'empty'
@@ -27,6 +38,8 @@ async function render() {
   }
   runtimeStatus.value = 'pending'
   await nextTick()
+  if (!svgRef.value)
+    return
   try {
     JsBarcode(svgRef.value, props.value, {
       format: props.format,

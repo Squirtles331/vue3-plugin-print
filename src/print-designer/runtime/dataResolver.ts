@@ -1,35 +1,79 @@
-function clone(value) {
+import type {
+  ElementProperties,
+  RuntimeBindingStatus,
+  RuntimeMultiLabelResult,
+  RuntimeResolvedValue,
+  RuntimeTableResult,
+  RuntimeTemplateDocument,
+  RuntimeTemplateElement,
+  RuntimeTemplateResult,
+  TemplateDocument,
+  TemplateElement,
+  TemplateIssue,
+  UnknownRecord,
+} from '../types.js'
+import { isRecord } from '../types.js'
+
+interface DataPathResult {
+  found: boolean
+  value: unknown
+  path: string
+}
+
+interface RuntimeCollectionResult {
+  value: unknown[]
+  status: RuntimeBindingStatus
+  path: string
+}
+
+type TransformIssue = Omit<TemplateIssue, 'path'>
+
+interface TableTransformResult {
+  rows: unknown[]
+  issues: TransformIssue[]
+}
+
+function clone<T>(value: T): T {
   const rawValue = toRaw(value)
   if (typeof structuredClone === 'function') {
-    return structuredClone(rawValue)
+    return structuredClone(rawValue) as T
   }
-  return JSON.parse(JSON.stringify(rawValue))
+  return JSON.parse(JSON.stringify(rawValue)) as T
 }
-function normalizePath(path) {
+function normalizePath(path: unknown): string {
   return String(path || '')
     .trim()
     .replace(/^@/, '')
-    .replace(/\[(?:"([^"]+)"|'([^']+)'|(\d+))\]/g, (_, quoted, singleQuoted, numericIndex) => `.${quoted || singleQuoted || numericIndex}`)
+    .replace(/\[(?:"([^"]+)"|'([^']+)'|(\d+))\]/g, (_match: string, quoted: string | undefined, singleQuoted: string | undefined, numericIndex: string | undefined) => `.${quoted || singleQuoted || numericIndex || ''}`)
     .replace(/^\.+|\.+$/g, '')
 }
-export function resolveDataPath(data, path) {
+export function resolveDataPath(data: unknown, path: unknown): DataPathResult {
   const normalized = normalizePath(path)
   if (!normalized) {
     return { found: false, value: undefined, path: normalized }
   }
-  let current = data
+  let current: unknown = data
   for (const segment of normalized.split('.')) {
-    if (!segment || current == null || !Object.hasOwn(new Object(current), segment)) {
+    if (!segment || current == null) {
       return { found: false, value: undefined, path: normalized }
     }
+    if (Array.isArray(current)) {
+      const index = Number(segment)
+      if (!Number.isInteger(index) || index < 0 || !Object.hasOwn(current, index))
+        return { found: false, value: undefined, path: normalized }
+      current = current[index]
+      continue
+    }
+    if (!isRecord(current) || !Object.hasOwn(current, segment))
+      return { found: false, value: undefined, path: normalized }
     current = current[segment]
   }
   return { found: true, value: current, path: normalized }
 }
-export function bindingToken(path) {
+export function bindingToken(path: unknown): string {
   return `{{${String(path || '').replace(/^@/, '')}}}`
 }
-function resolveElementValue(element, runtimeData) {
+function resolveElementValue(element: TemplateElement, runtimeData: UnknownRecord): RuntimeResolvedValue {
   if (element.variable) {
     const result = resolveDataPath(runtimeData, element.variable)
     return result.found
@@ -43,12 +87,12 @@ function resolveElementValue(element, runtimeData) {
     path: '',
   }
 }
-function resolveTableColumns(props) {
+function resolveTableColumns(props: ElementProperties): unknown[] {
   return Array.isArray(props.columns) ? props.columns : []
 }
-function resolveCollection(props, variableKey, dataKey, runtimeData) {
+function resolveCollection(props: ElementProperties, variableKey: 'dataVariable' | 'footerDataVariable', dataKey: 'sampleData' | 'footerData', runtimeData: UnknownRecord): RuntimeCollectionResult {
   const variable = props[variableKey]
-  if (variable) {
+  if (typeof variable === 'string' && variable) {
     const result = resolveDataPath(runtimeData, variable)
     return {
       value: result.found && Array.isArray(result.value) ? result.value : [],
@@ -56,30 +100,33 @@ function resolveCollection(props, variableKey, dataKey, runtimeData) {
       path: result.path,
     }
   }
+  const authored = props[dataKey]
   return {
-    value: Array.isArray(props[dataKey]) ? props[dataKey] : [],
-    status: Array.isArray(props[dataKey]) && props[dataKey].length ? 'authored' : 'empty',
+    value: Array.isArray(authored) ? authored : [],
+    status: Array.isArray(authored) && authored.length ? 'authored' : 'empty',
     path: '',
   }
 }
-export function applyConstrainedTableTransform(rows, transform) {
+export function applyConstrainedTableTransform(rows: unknown, transform: unknown): TableTransformResult {
   const source = Array.isArray(rows) ? [...rows] : []
   if (!transform || (typeof transform === 'object' && !Array.isArray(transform) && Object.keys(transform).length === 0)) {
     return { rows: source, issues: [] }
   }
-  if (!transform || typeof transform !== 'object') {
+  if (!isRecord(transform)) {
     return { rows: source, issues: [{ message: 'Table transform must be a declarative object.', severity: 'error' }] }
   }
   if (transform.type === 'sort' && typeof transform.by === 'string') {
+    const key = transform.by
     const direction = transform.direction === 'desc' ? -1 : 1
     return {
-      rows: source.sort((left, right) => String(left?.[transform.by] ?? '').localeCompare(String(right?.[transform.by] ?? '')) * direction),
+      rows: source.sort((left, right) => String(isRecord(left) ? left[key] ?? '' : '').localeCompare(String(isRecord(right) ? right[key] ?? '' : '')) * direction),
       issues: [],
     }
   }
   if (transform.type === 'filterEquals' && typeof transform.by === 'string') {
+    const key = transform.by
     return {
-      rows: source.filter(row => row?.[transform.by] === transform.value),
+      rows: source.filter(row => isRecord(row) && row[key] === transform.value),
       issues: [],
     }
   }
@@ -88,15 +135,16 @@ export function applyConstrainedTableTransform(rows, transform) {
     issues: [{ code: 'invalid-table-transform', message: `Unsupported table transform: ${transform.type || 'unknown'}.`, severity: 'error' }],
   }
 }
-function resolveTable(element, runtimeData) {
+function resolveTable(element: TemplateElement, runtimeData: UnknownRecord): RuntimeTableResult {
   const props = element.props || {}
   const data = resolveCollection(props, 'dataVariable', 'sampleData', runtimeData)
   const footer = resolveCollection(props, 'footerDataVariable', 'footerData', runtimeData)
   const transformed = applyConstrainedTableTransform(data.value, props.transform)
-  const issues = [...transformed.issues]
+  const issues: TemplateIssue[] = transformed.issues.map(issue => ({ ...issue, path: `element:${element.id}` }))
   if (props.customScript) {
     issues.push({
       code: 'disabled-table-script',
+      path: `element:${element.id}`,
       message: 'Custom table scripts are disabled at runtime. Use the declarative transform configuration instead.',
       severity: 'error',
     })
@@ -112,7 +160,7 @@ function resolveTable(element, runtimeData) {
     issues,
   }
 }
-function resolveMultiLabel(element, runtimeData) {
+function resolveMultiLabel(element: TemplateElement, runtimeData: UnknownRecord): RuntimeMultiLabelResult {
   const props = element.props || {}
   const result = resolveCollection(props, 'dataVariable', 'sampleData', runtimeData)
   return {
@@ -121,16 +169,16 @@ function resolveMultiLabel(element, runtimeData) {
     path: result.path,
   }
 }
-export function resolveRuntimeTemplate(document, runtimeData = {}) {
-  const input = document && typeof document === 'object' ? clone(document) : null
+export function resolveRuntimeTemplate(document: TemplateDocument | null | undefined, runtimeData: UnknownRecord = {}): RuntimeTemplateResult {
+  const input = document ? clone(document) : null
   if (!input) {
     return { document: null, issues: [{ path: 'document', message: 'A template document is required.', severity: 'error' }] }
   }
-  const issues = []
+  const issues: TemplateIssue[] = []
   const pages = (input.pages || []).map((page, pageIndex) => ({
     ...page,
     elements: (page.elements || []).map((element, elementIndex) => {
-      const next = { ...element, runtime: {} }
+      const next: RuntimeTemplateElement = { ...element, runtime: {} }
       if (['text', 'image', 'barcode', 'qrcode'].includes(element.type)) {
         next.runtime.value = resolveElementValue(element, runtimeData)
         if (next.runtime.value.status === 'missing') {
@@ -146,7 +194,7 @@ export function resolveRuntimeTemplate(document, runtimeData = {}) {
       }
       if (element.type === 'table') {
         next.runtime.table = resolveTable(element, runtimeData)
-        next.runtime.table.issues.forEach(issue => issues.push({ ...issue, path: `element:${element.id}` }))
+        next.runtime.table.issues.forEach(issue => issues.push(issue))
         if (next.runtime.table.dataStatus === 'missing') {
           issues.push({
             code: 'missing-table-data',
@@ -184,5 +232,6 @@ export function resolveRuntimeTemplate(document, runtimeData = {}) {
       return next
     }),
   }))
-  return { document: { ...input, pages }, issues }
+  const runtimeDocument: RuntimeTemplateDocument = { ...input, pages }
+  return { document: runtimeDocument, issues }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TemplateElement, UnknownRecord } from '../../types.js'
+import type { TemplateElement } from '../../types.js'
 import { FONT_FAMILY_OPTIONS } from '../../core/textFormatting.js'
 import { createUpdateObjectPropsCommand } from '../../editor/commands/documentCommands.js'
 import { executeEditorCommand } from '../../editor/commands/executeCommand.js'

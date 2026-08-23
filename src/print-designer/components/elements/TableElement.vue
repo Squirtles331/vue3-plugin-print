@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
-import type { TemplateElement } from '../../types.js'
 import type { TableCellDescriptor, TableColumn, TableRow } from '../../core/tableModel.js'
+import type { TemplateElement } from '../../types.js'
 import { normalizeTableCell, normalizeTableColumns, normalizeTableRowHeights, renameTableColumn, shouldRenderTableCell, tableCellColSpan, tableCellDisplayValue, tableCellRowSpan, tableCellStyle, tableCellValue, tableRowHeight, updateTableCell, updateTableRowHeight } from '../../core/tableModel.js'
 import { formatTableSummaryCell } from '../../core/tableSummary.js'
 import { createUpdateObjectPropsCommand } from '../../editor/commands/documentCommands.js'

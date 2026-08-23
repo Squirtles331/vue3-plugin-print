@@ -1,11 +1,24 @@
+import { isRecord } from '../types.js'
+import { resolveDataPath } from './dataResolver.js'
+
 const DEFAULT_MAX_DEPTH = 8
 const DEFAULT_MAX_ARRAY_ITEMS = 20
 const DEFAULT_MAX_PATHS = 500
 const IDENTIFIER_PATTERN = /^[A-Z_$][\w$]*$/i
-function object(value) {
-  return value && typeof value === 'object'
+export interface RuntimeBindingPathOptions {
+  maxDepth?: number
+  maxArrayItems?: number
+  maxPaths?: number
 }
-function propertyPath(parent, key) {
+export type RuntimeBindingValueKind = 'array' | 'object' | 'scalar'
+export interface RuntimeBindingPathDescription {
+  path: string
+  kind: RuntimeBindingValueKind
+}
+function isObject(value: unknown): value is object {
+  return value !== null && typeof value === 'object'
+}
+function propertyPath(parent: string, key: string): string {
   const stringKey = String(key)
   if (IDENTIFIER_PATTERN.test(stringKey)) {
     return parent ? `${parent}.${stringKey}` : stringKey
@@ -15,19 +28,19 @@ function propertyPath(parent, key) {
   }
   return `${parent}["${stringKey}"]`
 }
-export function collectRuntimeBindingPaths(data, { maxDepth = DEFAULT_MAX_DEPTH, maxArrayItems = DEFAULT_MAX_ARRAY_ITEMS, maxPaths = DEFAULT_MAX_PATHS } = {}) {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+export function collectRuntimeBindingPaths(data: unknown, { maxDepth = DEFAULT_MAX_DEPTH, maxArrayItems = DEFAULT_MAX_ARRAY_ITEMS, maxPaths = DEFAULT_MAX_PATHS }: RuntimeBindingPathOptions = {}): string[] {
+  if (!isRecord(data)) {
     return []
   }
-  const paths = []
-  const visited = new WeakSet()
-  const add = (path) => {
+  const paths: string[] = []
+  const visited = new WeakSet<object>()
+  const add = (path: string): void => {
     if (path && paths.length < maxPaths) {
       paths.push(path)
     }
   }
-  const walk = (value, path, depth) => {
-    if (!object(value) || depth >= maxDepth || paths.length >= maxPaths || visited.has(value)) {
+  const walk = (value: unknown, path: string, depth: number): void => {
+    if (!isObject(value) || depth >= maxDepth || paths.length >= maxPaths || visited.has(value)) {
       return
     }
     visited.add(value)
@@ -39,6 +52,8 @@ export function collectRuntimeBindingPaths(data, { maxDepth = DEFAULT_MAX_DEPTH,
       })
       return
     }
+    if (!isRecord(value))
+      return
     Object.keys(value).forEach((key) => {
       if (paths.length >= maxPaths) {
         return
@@ -55,7 +70,7 @@ export function collectRuntimeBindingPaths(data, { maxDepth = DEFAULT_MAX_DEPTH,
   return paths
 }
 /** Returns the runtime shape displayed next to a bindable JSON path. */
-export function getRuntimeBindingValueKind(value) {
+export function getRuntimeBindingValueKind(value: unknown): RuntimeBindingValueKind {
   if (Array.isArray(value)) {
     return 'array'
   }
@@ -64,13 +79,9 @@ export function getRuntimeBindingValueKind(value) {
   }
   return 'scalar'
 }
-export function describeRuntimeBindingPaths(data, options = {}) {
+export function describeRuntimeBindingPaths(data: unknown, options: RuntimeBindingPathOptions = {}): RuntimeBindingPathDescription[] {
   return collectRuntimeBindingPaths(data, options).map((path) => {
-    let current = data
-    const normalizedSegments = path.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)
-    for (const segment of normalizedSegments) {
-      current = current?.[segment]
-    }
-    return { path, kind: getRuntimeBindingValueKind(current) }
+    const result = resolveDataPath(data, path)
+    return { path, kind: getRuntimeBindingValueKind(result.found ? result.value : undefined) }
   })
 }

@@ -1,22 +1,30 @@
 <script setup lang="ts">
 import QRCode from 'qrcode'
 
-const props = defineProps({
-  value: { type: String, default: '' },
-  status: { type: String, default: 'empty' },
-  eccLevel: { type: String, default: 'M' },
-  foreground: { type: String, default: '#111827' },
-  background: { type: String, default: '#ffffff' },
-  margin: { type: Number, default: 0 },
-  mode: { type: String, default: 'preview' },
+const props = withDefaults(defineProps<{
+  value?: string
+  status?: string
+  eccLevel?: 'L' | 'M' | 'Q' | 'H'
+  foreground?: string
+  background?: string
+  margin?: number
+  mode?: 'preview' | 'print'
+}>(), {
+  value: '',
+  status: 'empty',
+  eccLevel: 'M',
+  foreground: '#111827',
+  background: '#ffffff',
+  margin: 0,
+  mode: 'preview',
 })
 const dataUrl = ref('')
 const error = ref('')
-const runtimeStatus = ref('empty')
+const runtimeStatus = ref<'empty' | 'pending' | 'ready' | 'error'>('empty')
 const hasValue = computed(() => !!props.value && !['empty', 'missing'].includes(props.status))
 const placeholder = computed(() => (props.status === 'missing' ? props.value : 'Unbound QR code'))
-function machineColor(value, fallback) { return typeof value === 'string' && /^#[\da-f]{3,8}$/i.test(value) ? value : fallback }
-async function render() {
+function machineColor(value: unknown, fallback: string): string { return typeof value === 'string' && /^#[\da-f]{3,8}$/i.test(value) ? value : fallback }
+async function render(): Promise<void> {
   dataUrl.value = ''
   error.value = ''
   if (!hasValue.value) {

@@ -175,6 +175,69 @@ export interface TemplateIssue {
   elementId?: string
   binding?: string
 }
+export type RuntimeBindingStatus = 'resolved' | 'missing' | 'authored' | 'empty'
+export interface RuntimeResolvedValue {
+  value: string
+  status: RuntimeBindingStatus
+  path: string
+}
+export interface RuntimeTableResult {
+  columns: unknown[]
+  rows: unknown[]
+  footerRows: unknown[]
+  dataStatus: RuntimeBindingStatus
+  dataPath: string
+  footerStatus: RuntimeBindingStatus
+  footerPath: string
+  issues: TemplateIssue[]
+  allRows?: unknown[]
+  rowOffset?: number
+}
+export interface RuntimeMultiLabelResult {
+  rows: unknown[]
+  status: RuntimeBindingStatus
+  path: string
+}
+export interface RuntimeElementState {
+  value?: RuntimeResolvedValue
+  table?: RuntimeTableResult
+  multiLabel?: RuntimeMultiLabelResult
+}
+export interface RuntimeTemplateElement extends TemplateElement {
+  runtime: RuntimeElementState
+}
+export interface RuntimeTemplatePage extends Omit<TemplatePage, 'elements'> {
+  elements: RuntimeTemplateElement[]
+}
+export interface RuntimeTemplateDocument extends Omit<TemplateDocument, 'pages'> {
+  pages: RuntimeTemplatePage[]
+}
+export interface PaginatedRuntimePage extends RuntimeTemplatePage {
+  sourcePageId: string
+  runtime: {
+    pageNumber: number
+    pageCount: number
+  }
+}
+export interface PaginatedRuntimeDocument {
+  pages: PaginatedRuntimePage[]
+  pageCount: number
+}
+export type RuntimeTemplateResult =
+  | { document: RuntimeTemplateDocument, issues: TemplateIssue[] }
+  | { document: null, issues: TemplateIssue[] }
+export interface NormalizedPrintPolicy {
+  allowIncomplete: boolean
+}
+export interface PrintRuntimeResult {
+  valid: boolean
+  document: TemplateDocument | null
+  runtimeDocument: RuntimeTemplateDocument | null
+  issues: TemplateIssue[]
+  templateIssues: TemplateIssue[]
+  runtimeIssues: TemplateIssue[]
+  policy: NormalizedPrintPolicy
+}
 export interface TemplateResult {
   valid: boolean
   document: TemplateDocument | null

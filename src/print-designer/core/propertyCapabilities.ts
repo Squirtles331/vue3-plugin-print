@@ -1,6 +1,28 @@
+import type { PrintElementType, TemplateElement, TemplateIssue, UnknownRecord } from '../types.js'
+import { isRecord } from '../types.js'
 import { BARCODE_FORMATS, PAGE_NUMBER_FORMATS, QRCODE_ECC_LEVELS } from './constants.js'
 
-const COMMON_FIELDS = [
+export type ElementPropertySource = 'root' | 'style' | 'props' | 'editorHints'
+export interface ElementPropertyField {
+  source: ElementPropertySource
+  key: string
+  type: string
+  min?: number
+  max?: number
+  maxLength?: number
+  values?: readonly unknown[]
+  editorOnly?: boolean
+  runtimeEffect: string
+}
+export interface ElementPropertyCapability extends ElementPropertyField {
+  default: unknown
+  editorOnly: boolean
+}
+interface ElementCapabilityDefinition {
+  fields: ElementPropertyField[]
+}
+
+const COMMON_FIELDS: ElementPropertyField[] = [
   { source: 'root', key: 'name', type: 'string', maxLength: 160, runtimeEffect: 'editor-label' },
   { source: 'root', key: 'x', type: 'number', min: -1000, max: 1000, runtimeEffect: 'position' },
   { source: 'root', key: 'y', type: 'number', min: -1000, max: 1500, runtimeEffect: 'position' },
@@ -21,7 +43,7 @@ const COMMON_FIELDS = [
   { source: 'style', key: 'borderRadius', type: 'number', min: 0, max: 999, runtimeEffect: 'border' },
   { source: 'style', key: 'padding', type: 'number', min: 0, max: 100, runtimeEffect: 'spacing' },
 ]
-const TEXT_STYLE_FIELDS = [
+const TEXT_STYLE_FIELDS: ElementPropertyField[] = [
   { source: 'style', key: 'fontFamily', type: 'string', maxLength: 200, runtimeEffect: 'typography' },
   { source: 'style', key: 'fontSize', type: 'number', min: 1, max: 240, runtimeEffect: 'typography' },
   { source: 'style', key: 'fontWeight', type: 'enum', values: ['normal', 'bold'], runtimeEffect: 'typography' },
@@ -33,22 +55,22 @@ const TEXT_STYLE_FIELDS = [
   { source: 'style', key: 'lineHeight', type: 'number', min: 0.5, max: 5, runtimeEffect: 'typography' },
   { source: 'style', key: 'letterSpacing', type: 'number', min: -20, max: 100, runtimeEffect: 'typography' },
 ]
-const TEXT_FIELDS = [
+const TEXT_FIELDS: ElementPropertyField[] = [
   { source: 'root', key: 'content', type: 'string', maxLength: 100000, runtimeEffect: 'content' },
   { source: 'props', key: 'autoHeight', type: 'boolean', runtimeEffect: 'layout' },
   { source: 'props', key: 'whiteSpace', type: 'enum', values: ['pre-wrap', 'nowrap', 'pre'], runtimeEffect: 'typography' },
   { source: 'props', key: 'writingMode', type: 'enum', values: ['horizontal-tb', 'vertical-rl'], runtimeEffect: 'typography' },
 ]
-const CAPABILITY_DEFAULTS = Object.freeze({
+const CAPABILITY_DEFAULTS: Readonly<Record<ElementPropertySource, UnknownRecord>> = Object.freeze({
   root: { visible: true, locked: false, printable: true, repeatPerPage: false, rotation: 0, zIndex: 0, variable: '' },
   style: { opacity: 1, backgroundColor: 'transparent', borderWidth: 0, borderStyle: 'solid', borderColor: '#000000', borderRadius: 0, padding: 0, fontFamily: '', fontSize: 14, fontWeight: 'normal', fontStyle: 'normal', textDecoration: 'none', color: '#000000', textAlign: 'left', verticalAlign: 'top', lineHeight: 1.4, letterSpacing: 0, objectFit: 'contain', objectPosition: '50% 50%' },
   props: { autoHeight: false, whiteSpace: 'pre-wrap', writingMode: 'horizontal-tb', keepAspectRatio: true, displayValue: true, margin: 0, textMargin: 2, textFontSize: 10, eccLevel: 'M', rows: 5, cols: 3, gapX: 12, gapY: 12, direction: 'row', cellPadding: 2, primaryPath: 'title', secondaryPath: 'code', tertiaryPath: '' },
   editorHints: { omitRows: true, rowCount: 10 },
 })
-function fields(...groups) {
+function fields(...groups: readonly ElementPropertyField[][]): ElementPropertyField[] {
   return groups.flat()
 }
-export const ELEMENT_PROPERTY_CAPABILITIES = Object.freeze({
+export const ELEMENT_PROPERTY_CAPABILITIES: Readonly<Record<PrintElementType, ElementCapabilityDefinition>> = Object.freeze({
   text: { fields: fields(COMMON_FIELDS, TEXT_STYLE_FIELDS, TEXT_FIELDS) },
   image: {
     fields: fields(COMMON_FIELDS, [
@@ -125,48 +147,51 @@ export const ELEMENT_PROPERTY_CAPABILITIES = Object.freeze({
     ]),
   },
 })
-function readFieldValue(element, field) {
-  return field.source === 'root' ? element?.[field.key] : element?.[field.source]?.[field.key]
+function readFieldValue(element: TemplateElement, field: ElementPropertyField): unknown {
+  if (field.source === 'root')
+    return element[field.key]
+  const container = element[field.source]
+  return isRecord(container) ? container[field.key] : undefined
 }
-function isValidBindingPath(value) {
+function isValidBindingPath(value: string): boolean {
   return !value || /^@?[A-Z_$][\w$]*(?:\.(?:[A-Z_$][\w$]*|\d+)|\[(?:\d+|"[^"]+"|'[^']+')\])*$/i.test(value)
 }
-function isValidColor(value) {
+function isValidColor(value: string): boolean {
   return !value || value === 'transparent' || /^#[\da-f]{3,8}$/i.test(value) || /^rgba?\([^\n]+\)$/i.test(value)
 }
-function validateTableColumns(value) {
+function validateTableColumns(value: unknown): string {
   if (!Array.isArray(value) || !value.length) {
     return 'Table requires at least one column.'
   }
-  if (value.length > 100 || value.some(column => !column || typeof column.key !== 'string' || !column.key.trim())) {
+  if (value.length > 100 || value.some(column => !isRecord(column) || typeof column.key !== 'string' || !column.key.trim())) {
     return 'Each table column requires a key and at most 100 columns are allowed.'
   }
-  if (value.some(column => column.formatter && (!Object.hasOwn(column.formatter, 'type') || !['number', 'currency', 'date'].includes(column.formatter.type)))) {
+  if (value.some(column => isRecord(column) && column.formatter != null && (!isRecord(column.formatter) || !Object.hasOwn(column.formatter, 'type') || !['number', 'currency', 'date'].includes(String(column.formatter.type))))) {
     return 'Table column formatter must be number, currency, or date.'
   }
-  if (value.some(column => column.valuePath && !isValidBindingPath(column.valuePath))) {
+  if (value.some(column => isRecord(column) && typeof column.valuePath === 'string' && column.valuePath && !isValidBindingPath(column.valuePath))) {
     return 'Table column value paths must be safe dotted paths.'
   }
   return ''
 }
-function validateTableTransform(value) {
-  if (!value || Object.keys(value).length === 0) {
+function validateTableTransform(value: unknown): string {
+  if (!value || isRecord(value) && Object.keys(value).length === 0) {
     return ''
   }
-  if (!value || typeof value !== 'object' || !['sort', 'filterEquals'].includes(value.type) || typeof value.by !== 'string' || !value.by.trim()) {
+  if (!isRecord(value) || !['sort', 'filterEquals'].includes(String(value.type)) || typeof value.by !== 'string' || !value.by.trim()) {
     return 'Table transform must be a supported declarative transform.'
   }
   return ''
 }
-function validateTableRowHeights(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+function validateTableRowHeights(value: unknown): string {
+  if (!isRecord(value)) {
     return 'Table row heights must be an object.'
   }
   for (const section of ['body', 'footer']) {
     const heights = value[section]
     if (heights == null)
       continue
-    if (!heights || typeof heights !== 'object' || Array.isArray(heights)) {
+    if (!isRecord(heights)) {
       return `Table ${section} row heights must be an object.`
     }
     if (Object.entries(heights).some(([index, height]) => !/^\d+$/.test(index) || !Number.isFinite(Number(height)) || Number(height) < 1 || Number(height) > 200)) {
@@ -175,26 +200,31 @@ function validateTableRowHeights(value) {
   }
   return ''
 }
-export function getElementPropertyCapabilities(type) {
-  const definition = ELEMENT_PROPERTY_CAPABILITIES[type] || { fields: [] }
+function isSupportedType(type: unknown): type is PrintElementType {
+  return typeof type === 'string' && Object.hasOwn(ELEMENT_PROPERTY_CAPABILITIES, type)
+}
+export function getElementPropertyCapabilities(type: unknown): { fields: ElementPropertyCapability[] } {
+  const definition = isSupportedType(type) ? ELEMENT_PROPERTY_CAPABILITIES[type] : { fields: [] }
   return {
     ...definition,
     fields: definition.fields.map(field => ({
-      default: CAPABILITY_DEFAULTS[field.source]?.[field.key] ?? null,
+      default: CAPABILITY_DEFAULTS[field.source][field.key] ?? null,
       editorOnly: false,
       ...field,
     })),
   }
 }
-export function getElementPropertyCapability(type, source, key) {
+export function getElementPropertyCapability(type: unknown, source: unknown, key: unknown): ElementPropertyCapability | null {
+  if (typeof source !== 'string' || typeof key !== 'string')
+    return null
   return getElementPropertyCapabilities(type).fields.find(field => field.source === source && field.key === key) || null
 }
-export function validateElementProperty(type, source, key, value) {
+export function validateElementProperty(type: unknown, source: unknown, key: string, value: unknown): string | null {
   const capability = getElementPropertyCapability(type, source, key)
   if (!capability || value == null || value === '') {
     return null
   }
-  if (capability.type === 'number' && (!Number.isFinite(Number(value)) || Number(value) < capability.min || Number(value) > capability.max)) {
+  if (capability.type === 'number' && (!Number.isFinite(Number(value)) || capability.min !== undefined && Number(value) < capability.min || capability.max !== undefined && Number(value) > capability.max)) {
     return `${key} must be between ${capability.min} and ${capability.max}.`
   }
   if (capability.type === 'boolean' && typeof value !== 'boolean') {
@@ -203,11 +233,11 @@ export function validateElementProperty(type, source, key, value) {
   if (capability.type === 'string' && typeof value !== 'string') {
     return `${key} must be a string.`
   }
-  if (capability.type === 'string' && capability.maxLength && value.length > capability.maxLength) {
+  if (capability.type === 'string' && capability.maxLength && typeof value === 'string' && value.length > capability.maxLength) {
     return `${key} exceeds ${capability.maxLength} characters.`
   }
-  if (capability.type === 'enum' && !capability.values.includes(value)) {
-    return `${key} must be one of: ${capability.values.join(', ')}.`
+  if (capability.type === 'enum' && capability.values && !capability.values.includes(value)) {
+    return `${key} must be one of: ${capability.values.map(String).join(', ')}.`
   }
   if (capability.type === 'binding-path' && (typeof value !== 'string' || !isValidBindingPath(value))) {
     return `${key} must be a dot-path binding.`
@@ -232,6 +262,9 @@ export function validateElementProperty(type, source, key, value) {
   }
   return null
 }
-export function validateElementProperties(element) {
-  return getElementPropertyCapabilities(element?.type).fields.map(field => ({ field, message: validateElementProperty(element?.type, field.source, field.key, readFieldValue(element, field)) })).filter(result => result.message).map(({ field, message }) => ({ path: `${field.source}.${field.key}`, message, severity: 'error' }))
+export function validateElementProperties(element: TemplateElement): TemplateIssue[] {
+  return getElementPropertyCapabilities(element.type).fields
+    .map(field => ({ field, message: validateElementProperty(element.type, field.source, field.key, readFieldValue(element, field)) }))
+    .filter((result): result is { field: ElementPropertyCapability, message: string } => typeof result.message === 'string')
+    .map(({ field, message }) => ({ path: `${field.source}.${field.key}`, message, severity: 'error' }))
 }

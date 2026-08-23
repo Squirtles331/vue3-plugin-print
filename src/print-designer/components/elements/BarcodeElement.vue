@@ -44,7 +44,7 @@ const barsStyle = computed(() => {
     <div class="pd-barcode-element__quiet-zone">
       <div class="pd-barcode-element__bars" :style="barsStyle" />
     </div>
-    <div v-if="options.displayValue !== false" class="pd-barcode-element__value" :style="valueStyle">
+    <div v-if="object.props.displayValue !== false" class="pd-barcode-element__value" :style="valueStyle">
       {{ value }}
     </div>
   </div>

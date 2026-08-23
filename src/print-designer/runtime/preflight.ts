@@ -1,4 +1,15 @@
 import { validateTemplateDocument } from '../template/templateDocument.js'
+import type {
+  NormalizedPrintPolicy,
+  PrintPolicy,
+  PrintRuntimeResult,
+  RuntimeTemplateDocument,
+  RuntimeTemplateElement,
+  TemplateDocument,
+  TemplateIssue,
+  UnknownRecord,
+} from '../types.js'
+import { isRecord } from '../types.js'
 import { resolveRuntimeTemplate } from './dataResolver.js'
 
 const INCOMPLETE_RUNTIME_ISSUE_CODES = new Set([
@@ -10,21 +21,26 @@ const INCOMPLETE_RUNTIME_ISSUE_CODES = new Set([
   'empty-image',
   'outside-printable-area',
 ])
-function object(value) {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
-}
-export function normalizePrintPolicy(policy = {}) {
+export function normalizePrintPolicy(policy: PrintPolicy = {}): NormalizedPrintPolicy {
   return {
-    allowIncomplete: policy?.allowIncomplete === true,
+    allowIncomplete: policy.allowIncomplete === true,
   }
 }
-function printable(element) {
-  return element?.visible !== false && element?.printable !== false
+function printable(element: RuntimeTemplateElement): boolean {
+  return element.visible !== false && element.printable !== false
 }
-function completenessSeverity(policy) {
+function completenessSeverity(policy: NormalizedPrintPolicy): TemplateIssue['severity'] {
   return policy.allowIncomplete ? 'warning' : 'error'
 }
-function createRuntimeIssue({ code, path, elementId, binding, message, policy }) {
+interface RuntimeIssueOptions {
+  code: string
+  path: string
+  elementId: string
+  binding?: string
+  message: string
+  policy: NormalizedPrintPolicy
+}
+function createRuntimeIssue({ code, path, elementId, binding, message, policy }: RuntimeIssueOptions): TemplateIssue {
   return {
     code,
     path,
@@ -34,11 +50,11 @@ function createRuntimeIssue({ code, path, elementId, binding, message, policy })
     severity: completenessSeverity(policy),
   }
 }
-function collectCompletenessIssues(document, runtimeDocument, policy) {
-  const issues = []
-  const pageSettings = document?.pageSettings || {}
-  const paper = pageSettings.paper || {}
-  const margin = pageSettings.margin || {}
+function collectCompletenessIssues(document: TemplateDocument, runtimeDocument: RuntimeTemplateDocument | null, policy: NormalizedPrintPolicy): TemplateIssue[] {
+  const issues: TemplateIssue[] = []
+  const pageSettings = document.pageSettings
+  const paper = pageSettings.paper
+  const margin = pageSettings.margin
   const width = Number(paper.widthMm) || 210
   const height = Number(paper.heightMm) || 297
   const safeArea = {
@@ -47,8 +63,8 @@ function collectCompletenessIssues(document, runtimeDocument, policy) {
     right: width - (Number(margin.right) || 0),
     bottom: height - (Number(margin.bottom) || 0),
   };
-  (runtimeDocument?.pages || []).forEach((page, pageIndex) => {
-    (page.elements || []).forEach((element, elementIndex) => {
+  runtimeDocument?.pages.forEach((page, pageIndex) => {
+    page.elements.forEach((element, elementIndex) => {
       if (!printable(element)) {
         return
       }
@@ -72,7 +88,7 @@ function collectCompletenessIssues(document, runtimeDocument, policy) {
           code: 'empty-machine-code',
           path: `${path}.variable`,
           elementId: element.id,
-          binding: element.variable,
+          ...(element.variable ? { binding: element.variable } : {}),
           message: `Printable ${element.type === 'barcode' ? 'barcode' : 'QR code'} requires a value.`,
           policy,
         }))
@@ -82,7 +98,7 @@ function collectCompletenessIssues(document, runtimeDocument, policy) {
           code: 'empty-image',
           path: `${path}.variable`,
           elementId: element.id,
-          binding: element.variable,
+          ...(element.variable ? { binding: element.variable } : {}),
           message: 'Printable image requires an image URL or data URL.',
           policy,
         }))
@@ -91,10 +107,10 @@ function collectCompletenessIssues(document, runtimeDocument, policy) {
   })
   return issues
 }
-function collectPaginationWarnings(runtimeDocument) {
-  const issues = [];
-  (runtimeDocument?.pages || []).forEach((page, pageIndex) => {
-    const paginatedTables = (page.elements || []).filter(element => element.type === 'table' && element.props?.autoPaginate !== false)
+function collectPaginationWarnings(runtimeDocument: RuntimeTemplateDocument | null): TemplateIssue[] {
+  const issues: TemplateIssue[] = []
+  runtimeDocument?.pages.forEach((page, pageIndex) => {
+    const paginatedTables = page.elements.filter(element => element.type === 'table' && element.props.autoPaginate !== false)
     if (paginatedTables.length > 1) {
       issues.push({
         code: 'multiple-paginated-tables',
@@ -106,20 +122,20 @@ function collectPaginationWarnings(runtimeDocument) {
   })
   return issues
 }
-export function validatePrintRuntime(document, runtimeData = {}, printPolicy = {}) {
+export function validatePrintRuntime(document: unknown, runtimeData: unknown = {}, printPolicy: PrintPolicy = {}): PrintRuntimeResult {
   const templateValidation = validateTemplateDocument(document)
-  const data = object(runtimeData)
+  const data: UnknownRecord = isRecord(runtimeData) ? runtimeData : {}
   const policy = normalizePrintPolicy(printPolicy)
-  const runtimeValidation = templateValidation.valid
+  const runtimeValidation = templateValidation.valid && templateValidation.document
     ? resolveRuntimeTemplate(templateValidation.document, data)
     : { document: null, issues: [] }
-  const runtimeIssues = (runtimeValidation.issues || []).map(issue => (INCOMPLETE_RUNTIME_ISSUE_CODES.has(issue.code)
+  const runtimeIssues: TemplateIssue[] = runtimeValidation.issues.map(issue => (typeof issue.code === 'string' && INCOMPLETE_RUNTIME_ISSUE_CODES.has(issue.code)
     ? { ...issue, severity: completenessSeverity(policy) }
     : issue))
-  const completenessIssues = templateValidation.valid
+  const completenessIssues = templateValidation.valid && templateValidation.document
     ? collectCompletenessIssues(templateValidation.document, runtimeValidation.document, policy)
     : []
-  const paginationWarnings = templateValidation.valid
+  const paginationWarnings = templateValidation.valid && templateValidation.document
     ? collectPaginationWarnings(runtimeValidation.document)
     : []
   const issues = [

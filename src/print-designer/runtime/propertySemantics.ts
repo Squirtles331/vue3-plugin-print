@@ -5,7 +5,6 @@ interface MachineCodeOptions {
   margin: number
   textMargin: number
   textFontSize: number
-  displayValue: boolean
 }
 
 function number(value: unknown, fallback: number, min: number, max: number): number {
@@ -17,7 +16,6 @@ export function machineCodeOptions(props: ElementProperties = {}): MachineCodeOp
     margin: number(props.margin, 0, 0, 40),
     textMargin: number(props.textMargin, 2, 0, 40),
     textFontSize: number(props.textFontSize, 10, 6, 72),
-    displayValue: props.displayValue !== false,
   }
 }
 export function imageObjectPosition(style: ElementStyle = {}): string {

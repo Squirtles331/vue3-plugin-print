@@ -1,67 +1,178 @@
 <script setup lang="ts">
+import type { CSSProperties } from 'vue'
 import { normalizeTableColumns, shouldRenderTableCell, tableCellColSpan, tableCellDisplayValue, tableCellRowSpan, tableCellStyle as tableDescriptorStyle, tableRowHeight } from '../core/tableModel.js'
+import type { TableColumn } from '../core/tableModel.js'
 import { formatTableSummaryCell } from '../core/tableSummary.js'
+import type { PaginatedRuntimePage, RuntimeResolvedValue, RuntimeTemplateElement, TemplateDocument, UnknownRecord } from '../types.js'
+import { isRecord } from '../types.js'
 import { resolveRuntimeTemplate } from './dataResolver.js'
 import { createRuntimePageStyle, hasRuntimePrintMarks } from './pageStyle.js'
 import { paginateRuntimeDocument } from './pagination.js'
 import { formatTableValue, imageObjectPosition, machineCodeOptions, resolveRelativeRecordPath } from './propertySemantics.js'
 
-const props = defineProps({ document: { type: Object, required: true }, runtimeData: { type: Object, default: () => ({}) }, mode: { type: String, default: 'preview' } })
+const props = withDefaults(defineProps<{
+  document: TemplateDocument
+  runtimeData?: UnknownRecord
+  mode?: 'preview' | 'print'
+}>(), {
+  runtimeData: () => ({}),
+  mode: 'preview',
+})
 const RuntimeBarcode = defineAsyncComponent(() => import('./RuntimeBarcode.vue'))
 const RuntimeQrCode = defineAsyncComponent(() => import('./RuntimeQrCode.vue'))
 const resolved = computed(() => resolveRuntimeTemplate(props.document, props.runtimeData))
 const paginated = computed(() => paginateRuntimeDocument(resolved.value.document))
-const issues = computed(() => resolved.value.issues || [])
+const issues = computed(() => resolved.value.issues)
 const pageStyle = computed(() => createRuntimePageStyle(props.document))
 const hasPrintMarks = computed(() => hasRuntimePrintMarks(props.document))
-function printableElements(page) { return (page.elements || []).filter(element => element.visible !== false && element.printable !== false) }
-function elementStyle(element) { const style = element.style || {}; const isTable = element.type === 'table'; const autoHeight = element.type === 'text' && element.props?.autoHeight === true; const contentHeight = isTable || autoHeight; const vertical = ({ top: 'flex-start', middle: 'center', bottom: 'flex-end' })[style.verticalAlign] || 'flex-start'; const horizontal = ({ left: 'flex-start', center: 'center', right: 'flex-end' })[style.textAlign] || 'flex-start'; return { left: `${element.x || 0}mm`, top: `${element.y || 0}mm`, width: `${element.width || 1}mm`, height: contentHeight ? 'auto' : `${element.height || 1}mm`, minHeight: autoHeight ? `${element.height || 1}mm` : undefined, overflow: contentHeight ? 'visible' : 'hidden', transform: `rotate(${Number(element.rotation) || 0}deg)`, zIndex: Number(element.zIndex) || 0, color: style.color || '#111827', background: style.backgroundColor || 'transparent', fontFamily: style.fontFamily || undefined, fontSize: `${Number(style.fontSize) || 12}px`, fontWeight: style.fontWeight || 'normal', fontStyle: style.fontStyle || 'normal', textDecoration: style.textDecoration || 'none', textAlign: style.textAlign || 'left', lineHeight: style.lineHeight || 1.4, letterSpacing: `${Number(style.letterSpacing) || 0}px`, border: isTable ? '0 solid transparent' : `${Number(style.borderWidth) || 0}px ${style.borderStyle || 'solid'} ${style.borderColor || 'transparent'}`, borderRadius: `${Number(style.borderRadius) || 0}px`, padding: isTable ? '0' : `${Number(style.padding) || 0}mm`, boxSizing: 'border-box', opacity: Number.isFinite(Number(style.opacity)) ? Number(style.opacity) : 1, alignItems: vertical, justifyContent: horizontal, whiteSpace: element.props?.whiteSpace || 'pre-wrap', writingMode: element.props?.writingMode || 'horizontal-tb' } }
-function textValue(value, fallback) { return value?.value || (props.mode === 'print' ? '' : fallback) }
-function valueClass(value) { return value?.status === 'missing' || value?.status === 'empty' ? 'runtime-placeholder' : '' }
-function imageSource(element) { return String(element.runtime?.value?.value || '').trim() }
-function columnKey(column) { return column?.key || '' }
-function tableColumns(element) { return normalizeTableColumns(element.runtime?.table?.columns || []) }
-function tableRows(element) { return element.runtime?.table?.rows || [] }
-function tableAllRows(element) { return element.runtime?.table?.allRows || tableRows(element) }
-function tableDisplayRows(element) {
+function printableElements(page: PaginatedRuntimePage): RuntimeTemplateElement[] {
+  return page.elements.filter(element => element.visible !== false && element.printable !== false)
+}
+function horizontalAlignment(value: unknown): CSSProperties['justifyContent'] {
+  return value === 'center' ? 'center' : value === 'right' ? 'flex-end' : 'flex-start'
+}
+function verticalAlignment(value: unknown): CSSProperties['alignItems'] {
+  return value === 'middle' ? 'center' : value === 'bottom' ? 'flex-end' : 'flex-start'
+}
+function textAlignment(value: unknown): CSSProperties['textAlign'] {
+  return value === 'center' || value === 'right' || value === 'justify' ? value : 'left'
+}
+function whiteSpace(value: unknown): CSSProperties['whiteSpace'] {
+  return value === 'normal' || value === 'nowrap' || value === 'pre' || value === 'pre-line' ? value : 'pre-wrap'
+}
+function writingMode(value: unknown): CSSProperties['writingMode'] {
+  return value === 'vertical-rl' || value === 'vertical-lr' ? value : 'horizontal-tb'
+}
+function stringStyle(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value ? value : fallback
+}
+function elementStyle(element: RuntimeTemplateElement): CSSProperties {
+  const style = element.style
+  const isTable = element.type === 'table'
+  const autoHeight = element.type === 'text' && element.props.autoHeight === true
+  const contentHeight = isTable || autoHeight
+  return {
+    left: `${element.x || 0}mm`,
+    top: `${element.y || 0}mm`,
+    width: `${element.width || 1}mm`,
+    height: contentHeight ? 'auto' : `${element.height || 1}mm`,
+    minHeight: autoHeight ? `${element.height || 1}mm` : undefined,
+    overflow: contentHeight ? 'visible' : 'hidden',
+    transform: `rotate(${Number(element.rotation) || 0}deg)`,
+    zIndex: Number(element.zIndex) || 0,
+    color: stringStyle(style.color, '#111827'),
+    background: stringStyle(style.backgroundColor, 'transparent'),
+    fontFamily: typeof style.fontFamily === 'string' ? style.fontFamily : undefined,
+    fontSize: `${Number(style.fontSize) || 12}px`,
+    fontWeight: style.fontWeight,
+    fontStyle: style.fontStyle,
+    textDecoration: style.textDecoration,
+    textAlign: textAlignment(style.textAlign),
+    lineHeight: typeof style.lineHeight === 'number' || typeof style.lineHeight === 'string' ? style.lineHeight : 1.4,
+    letterSpacing: `${Number(style.letterSpacing) || 0}px`,
+    border: isTable ? '0 solid transparent' : `${Number(style.borderWidth) || 0}px ${stringStyle(style.borderStyle, 'solid')} ${stringStyle(style.borderColor, 'transparent')}`,
+    borderRadius: `${Number(style.borderRadius) || 0}px`,
+    padding: isTable ? '0' : `${Number(style.padding) || 0}mm`,
+    boxSizing: 'border-box',
+    opacity: Number.isFinite(Number(style.opacity)) ? Number(style.opacity) : 1,
+    alignItems: verticalAlignment(style.verticalAlign),
+    justifyContent: horizontalAlignment(style.textAlign),
+    whiteSpace: whiteSpace(element.props.whiteSpace),
+    writingMode: writingMode(element.props.writingMode),
+  }
+}
+function textValue(value: RuntimeResolvedValue | undefined, fallback: string): string {
+  return value?.value || (props.mode === 'print' ? '' : fallback)
+}
+function valueClass(value: RuntimeResolvedValue | undefined): string {
+  return value?.status === 'missing' || value?.status === 'empty' ? 'runtime-placeholder' : ''
+}
+function imageSource(element: RuntimeTemplateElement): string { return String(element.runtime.value?.value || '').trim() }
+function columnKey(column: TableColumn): string { return column.key }
+function tableColumns(element: RuntimeTemplateElement): TableColumn[] { return normalizeTableColumns(element.runtime.table?.columns || []) }
+function tableRows(element: RuntimeTemplateElement): unknown[] { return element.runtime.table?.rows || [] }
+function tableAllRows(element: RuntimeTemplateElement): unknown[] { return element.runtime.table?.allRows || tableRows(element) }
+function tableDisplayRows(element: RuntimeTemplateElement): Array<unknown | null> {
   const rows = tableRows(element)
   if (rows.length)
     return rows
   return props.mode === 'print' ? [] : [null]
 }
-function tableFooterRows(element) { return element.runtime?.table?.footerRows || [] }
-function hasBlankTableHeaders(element) {
-  if (element.props?.blankHeaders === true)
+function tableFooterRows(element: RuntimeTemplateElement): unknown[] { return element.runtime.table?.footerRows || [] }
+function hasBlankTableHeaders(element: RuntimeTemplateElement): boolean {
+  if (element.props.blankHeaders === true)
     return true
   const columns = tableColumns(element)
   return columns.length > 0 && columns.every((column, index) => { const key = String(column?.key || `field${index + 1}`); const title = typeof column?.title === 'string' ? column.title.trim() : ''; return key === `field${index + 1}` && (!title || title === key || /^列\s*\d+$/.test(title)) })
 }
-function tableHeaderValue(element, column) {
+function tableHeaderValue(element: RuntimeTemplateElement, column: TableColumn): string {
   if (hasBlankTableHeaders(element))
     return ''
-  return typeof column?.title === 'string' ? column.title : ''
+  return column.title
 }
-function tableColumnStyle(column) { return { width: `${Math.max(1, Number(column?.width) || 1)}px` } }
-function tableRowStyle(element, section, rowIndex) { const offset = section === 'body' ? Math.max(0, Number(element.runtime?.table?.rowOffset) || 0) : 0; const height = tableRowHeight(element.props, section, rowIndex + offset); return height > 0 ? { height: `${height}mm` } : {} }
-function runtimeTableRawCell(row, column) { return row?.[columnKey(column)] }
-function shouldRenderRuntimeTableCell(row, column) { return shouldRenderTableCell(runtimeTableRawCell(row, column)) }
-function runtimeTableCellRowSpan(row, column) { const value = tableCellRowSpan(runtimeTableRawCell(row, column)); return value > 1 ? value : undefined }
-function runtimeTableCellColSpan(row, column) { const value = tableCellColSpan(runtimeTableRawCell(row, column)); return value > 1 ? value : undefined }
-function tableCellStyle(element, column, section = 'body', row = null) { const style = element.style || {}; const cellStyle = tableDescriptorStyle(runtimeTableRawCell(row, column)); const textAlign = cellStyle.textAlign || column?.align || (section === 'header' ? style.headerTextAlign : section === 'footer' ? style.footerTextAlign : style.textAlign) || 'left'; const color = cellStyle.color || (section === 'header' ? style.headerColor : section === 'footer' ? style.footerColor : style.color) || 'inherit'; return { textAlign, color, backgroundColor: cellStyle.backgroundColor || undefined, verticalAlign: cellStyle.verticalAlign || style.verticalAlign || 'top', fontSize: cellStyle.fontSize || undefined, fontWeight: cellStyle.fontWeight || undefined, fontStyle: cellStyle.fontStyle || undefined, textDecoration: cellStyle.textDecoration || undefined, borderColor: style.borderColor || 'currentColor', borderWidth: `${Number(style.borderWidth) || 1}px`, borderStyle: style.borderStyle || 'solid', padding: `${Number(style.padding) || 0}mm`, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', ...cellStyle } }
-function tableCellValue(row, column, element, section = 'body') {
+function tableColumnStyle(column: TableColumn): CSSProperties { return { width: `${Math.max(1, Number(column.width) || 1)}px` } }
+type RuntimeTableSection = 'header' | 'body' | 'footer'
+function tableRowStyle(element: RuntimeTemplateElement, section: RuntimeTableSection, rowIndex: number): CSSProperties {
+  const offset = section === 'body' ? Math.max(0, Number(element.runtime.table?.rowOffset) || 0) : 0
+  const height = tableRowHeight(element.props, section, rowIndex + offset)
+  return height > 0 ? { height: `${height}mm` } : {}
+}
+function runtimeTableRawCell(row: unknown, column: TableColumn): unknown { return isRecord(row) ? row[columnKey(column)] : undefined }
+function shouldRenderRuntimeTableCell(row: unknown, column: TableColumn): boolean { return shouldRenderTableCell(runtimeTableRawCell(row, column)) }
+function runtimeTableCellRowSpan(row: unknown, column: TableColumn): number | undefined { const value = tableCellRowSpan(runtimeTableRawCell(row, column)); return value > 1 ? value : undefined }
+function runtimeTableCellColSpan(row: unknown, column: TableColumn): number | undefined { const value = tableCellColSpan(runtimeTableRawCell(row, column)); return value > 1 ? value : undefined }
+function tableCellStyle(element: RuntimeTemplateElement, column: TableColumn, section: RuntimeTableSection = 'body', row: unknown = null): CSSProperties {
+  const style = element.style
+  const cellStyle = tableDescriptorStyle(runtimeTableRawCell(row, column))
+  const configuredAlign = section === 'header' ? style.headerTextAlign : section === 'footer' ? style.footerTextAlign : style.textAlign
+  const configuredColor = section === 'header' ? style.headerColor : section === 'footer' ? style.footerColor : style.color
+  const fontSize = cellStyle.fontSize
+  const fontWeight = cellStyle.fontWeight
+  const fontStyle = cellStyle.fontStyle
+  return {
+    textAlign: textAlignment(cellStyle.textAlign ?? column.align ?? configuredAlign),
+    color: stringStyle(cellStyle.color ?? configuredColor, 'inherit'),
+    backgroundColor: typeof cellStyle.backgroundColor === 'string' ? cellStyle.backgroundColor : undefined,
+    verticalAlign: cellStyle.verticalAlign === 'middle' || cellStyle.verticalAlign === 'bottom' ? cellStyle.verticalAlign : 'top',
+    fontSize: typeof fontSize === 'string' || typeof fontSize === 'number' ? fontSize : undefined,
+    fontWeight: fontWeight === 'normal' || fontWeight === 'bold' || typeof fontWeight === 'number' ? fontWeight : undefined,
+    fontStyle: fontStyle === 'italic' || fontStyle === 'oblique' ? fontStyle : fontStyle === 'normal' ? 'normal' : undefined,
+    textDecoration: cellStyle.textDecoration === 'underline' || cellStyle.textDecoration === 'line-through' || cellStyle.textDecoration === 'overline' ? cellStyle.textDecoration : undefined,
+    borderColor: stringStyle(style.borderColor, 'currentColor'),
+    borderWidth: `${Number(style.borderWidth) || 1}px`,
+    borderStyle: style.borderStyle,
+    padding: `${Number(style.padding) || 0}mm`,
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'anywhere',
+  }
+}
+function tableCellValue(row: unknown, column: TableColumn, element: RuntimeTemplateElement, section: RuntimeTableSection = 'body'): string {
   if (row == null)
     return ''
   const result = resolveRelativeRecordPath(row, column?.valuePath || columnKey(column))
   const value = result.found ? result.value : runtimeTableRawCell(row, column)
-  const sourceRows = section === 'footer' ? tableRows(element) : tableRows(element)
+  const sourceRows = tableRows(element)
   const text = tableCellDisplayValue(value, sourceRows)
-  return formatTableValue(formatTableSummaryCell(text, { pageRows: tableRows(element), totalRows: tableAllRows(element) }), column?.formatter)
+  return formatTableValue(formatTableSummaryCell(text, { pageRows: tableRows(element).filter(isRecord), totalRows: tableAllRows(element).filter(isRecord) }), column.formatter)
 }
-function tableHeaderStyle(element) { const style = element.style || {}; return { background: style.headerBackgroundColor || style.backgroundColor || 'transparent', color: style.headerColor || style.color || 'inherit', fontSize: `${Number(style.headerFontSize) || Number(style.fontSize) || 12}px`, textAlign: style.headerTextAlign || style.textAlign || 'left' } }
-function tableFooterStyle(element) { const style = element.style || {}; return { background: style.footerBackgroundColor || style.backgroundColor || 'transparent', color: style.footerColor || style.color || 'inherit', fontSize: `${Number(style.footerFontSize) || Number(style.fontSize) || 12}px`, textAlign: style.footerTextAlign || style.textAlign || 'left' } }
-function multiLabelStyle(element) { return { gridTemplateColumns: `repeat(${Math.max(1, Number(element.props?.cols) || 1)}, 1fr)`, gridTemplateRows: `repeat(${Math.max(1, Number(element.props?.rows) || 1)}, 1fr)`, gridAutoFlow: element.props?.direction === 'column' ? 'column' : 'row', gap: `${Number(element.props?.gapY) || 0}mm ${Number(element.props?.gapX) || 0}mm` } }
-function multiLabelItems(element) { const total = Math.max(1, Number(element.props?.rows) || 1) * Math.max(1, Number(element.props?.cols) || 1); const rows = element.runtime?.multiLabel?.rows || []; return Array.from({ length: total }, (_, index) => rows[index] ?? null) }
-function labelValue(item, path) {
+function tableSectionStyle(element: RuntimeTemplateElement, section: 'header' | 'footer'): CSSProperties {
+  const style = element.style
+  const background = section === 'header' ? style.headerBackgroundColor : style.footerBackgroundColor
+  const color = section === 'header' ? style.headerColor : style.footerColor
+  const fontSize = section === 'header' ? style.headerFontSize : style.footerFontSize
+  const align = section === 'header' ? style.headerTextAlign : style.footerTextAlign
+  return {
+    background: stringStyle(background ?? style.backgroundColor, 'transparent'),
+    color: stringStyle(color ?? style.color, 'inherit'),
+    fontSize: `${Number(fontSize) || Number(style.fontSize) || 12}px`,
+    textAlign: textAlignment(align ?? style.textAlign),
+  }
+}
+function tableHeaderStyle(element: RuntimeTemplateElement): CSSProperties { return tableSectionStyle(element, 'header') }
+function tableFooterStyle(element: RuntimeTemplateElement): CSSProperties { return tableSectionStyle(element, 'footer') }
+function multiLabelStyle(element: RuntimeTemplateElement): CSSProperties { return { gridTemplateColumns: `repeat(${Math.max(1, Number(element.props.cols) || 1)}, 1fr)`, gridTemplateRows: `repeat(${Math.max(1, Number(element.props.rows) || 1)}, 1fr)`, gridAutoFlow: element.props.direction === 'column' ? 'column' : 'row', gap: `${Number(element.props.gapY) || 0}mm ${Number(element.props.gapX) || 0}mm` } }
+function multiLabelItems(element: RuntimeTemplateElement): Array<unknown | null> { const total = Math.max(1, Number(element.props.rows) || 1) * Math.max(1, Number(element.props.cols) || 1); const rows = element.runtime.multiLabel?.rows || []; return Array.from({ length: total }, (_, index) => rows[index] ?? null) }
+function labelValue(item: unknown, path: unknown): string {
   if (item == null)
     return ''
   if (typeof item !== 'object')
@@ -69,18 +180,18 @@ function labelValue(item, path) {
   const result = resolveRelativeRecordPath(item, path)
   return result.found && result.value != null ? String(result.value) : path ? (props.mode === 'print' ? '' : `{{${path}}}`) : ''
 }
-function labelPrimary(item, element, index) {
+function labelPrimary(item: unknown, element: RuntimeTemplateElement, index: number): string {
   if (item == null)
     return props.mode === 'print' ? '' : element.runtime?.multiLabel?.status === 'missing' ? `{{${element.props?.dataVariable}[${index}]}}` : 'Unbound label'
   return labelValue(item, element.props?.primaryPath)
 }
-function pageNumberValue(element, pageRuntime) {
-  const current = pageRuntime?.pageNumber || 1
-  const total = pageRuntime?.pageCount || 1
-  const format = element.props?.format || '1'
+function pageNumberValue(element: RuntimeTemplateElement, pageRuntime: PaginatedRuntimePage['runtime']): string {
+  const current = pageRuntime.pageNumber || 1
+  const total = pageRuntime.pageCount || 1
+  const format = element.props.format || '1'
   if (format === '1')
     return String(current)
-  return String(format).replaceAll('N', total).replaceAll('1', current)
+  return String(format).replaceAll('N', String(total)).replaceAll('1', String(current))
 }
 </script>
 
@@ -108,10 +219,10 @@ function pageNumberValue(element, pageRuntime) {
           <span v-else-if="mode !== 'print'" class="runtime-placeholder">{{ textValue(element.runtime.value, element.props?.placeholder || 'Unbound image') }}</span>
         </template>
         <template v-else-if="element.type === 'barcode'">
-          <RuntimeBarcode :value="element.runtime.value?.value" :status="element.runtime.value?.status" :format="element.props?.format" :show-value="element.props?.displayValue !== false" :foreground="element.style?.color" :background="element.style?.backgroundColor" :mode="mode" v-bind="machineCodeOptions(element.props)" />
+          <RuntimeBarcode :value="element.runtime.value?.value || ''" :status="element.runtime.value?.status || 'empty'" :format="element.props.format || 'CODE128'" :show-value="element.props.displayValue !== false" :foreground="stringStyle(element.style.color, '#111827')" :background="stringStyle(element.style.backgroundColor, '#ffffff')" :mode="mode || 'preview'" v-bind="machineCodeOptions(element.props)" />
         </template>
         <template v-else-if="element.type === 'qrcode'">
-          <RuntimeQrCode :value="element.runtime.value?.value" :status="element.runtime.value?.status" :ecc-level="element.props?.eccLevel" :foreground="element.style?.color" :background="element.style?.backgroundColor" :margin="machineCodeOptions(element.props).margin" :mode="mode" />
+          <RuntimeQrCode :value="element.runtime.value?.value || ''" :status="element.runtime.value?.status || 'empty'" :ecc-level="element.props.eccLevel || 'M'" :foreground="stringStyle(element.style.color, '#111827')" :background="stringStyle(element.style.backgroundColor, '#ffffff')" :margin="machineCodeOptions(element.props).margin" :mode="mode || 'preview'" />
         </template>
         <template v-else-if="element.type === 'pageNumber'">
           <span>{{ pageNumberValue(element, page.runtime) }}</span>
