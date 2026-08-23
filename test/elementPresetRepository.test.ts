@@ -2,13 +2,10 @@ import assert from 'node:assert/strict'
 import { it } from 'vitest'
 import { createElement } from '../src/print-designer/core/elementFactory.js'
 import { createLocalElementPresetRepository, instantiateElementPreset } from '../src/print-designer/template/elementPresetRepository.js'
+import { MemoryStorage } from './testUtils.js'
 
-function memoryStorage() {
-  const values = new Map()
-  return { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value) }
-}
 it('creates, renames, inserts, and deletes isolated element presets', async () => {
-  const repository = createLocalElementPresetRepository({ storage: memoryStorage() })
+  const repository = createLocalElementPresetRepository({ storage: new MemoryStorage() })
   const source = createElement('text', { pageId: 'page-a', content: 'Original', x: 45, y: 50 })
   const preset = await repository.create({ name: 'Customer name', element: source })
   const insertedA = instantiateElementPreset(preset, { pageId: 'page-b', x: 10, y: 10 })
@@ -25,7 +22,7 @@ it('creates, renames, inserts, and deletes isolated element presets', async () =
   assert.equal((await repository.list()).length, 0)
 })
 it('rejects duplicate names and unavailable storage without changing the editor source', async () => {
-  const storage = memoryStorage()
+  const storage = new MemoryStorage()
   const repository = createLocalElementPresetRepository({ storage })
   const source = createElement('barcode', { content: 'ABC' })
   await repository.create({ name: 'Tracking', element: source })

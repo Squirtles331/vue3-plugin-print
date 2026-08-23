@@ -9,7 +9,7 @@ export { createLocalRuntimeDataDraftRepository } from './print-designer/template
 export { PrintTemplateStudio }
 export { createBlankTemplateDocument, createPublishReadyTemplatePayload, serializeTemplateDocument, TEMPLATE_SCHEMA_VERSION, validateTemplateDocument } from './print-designer/template/templateDocument.js'
 export { createLocalTemplateRepository, createRestTemplateRepository } from './print-designer/template/templateRepository.js'
-export type { PrintElementType, PrintPolicy, PrintTemplateStudioErrorPayload, PrintTemplateStudioInstance, PrintTemplateStudioProps, RuntimeDataDraftRepository, TemplateDocument, TemplateElement, TemplateGroup, TemplateIssue, TemplateMeta, TemplatePage, TemplatePageSettings, TemplateRepository, TemplateResult } from './print-designer/types.js'
+export type { PrintElementType, PrintPolicy, PrintTemplateStudioEditorInstance, PrintTemplateStudioErrorPayload, PrintTemplateStudioInstance, PrintTemplateStudioProps, RuntimeDataDraftRepository, TemplateDocument, TemplateElement, TemplateGroup, TemplateIssue, TemplateMeta, TemplatePage, TemplatePageSettings, TemplateRepository, TemplateResult } from './print-designer/types.js'
 const PrintTemplateStudioPlugin: Plugin = {
   install(app: App) {
     registerPrintDesignerUi(app)

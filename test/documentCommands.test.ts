@@ -1,52 +1,57 @@
+import type { ObjectPatch } from '../src/print-designer/editor/stores/documentStore.js'
+import type { TemplateElement } from '../src/print-designer/types.js'
 import { describe, expect, it } from 'vitest'
+import { createElement } from '../src/print-designer/core/elementFactory.js'
 import { createUpdateObjectPropsCommand } from '../src/print-designer/editor/commands/documentCommands.js'
+import { required } from './testUtils.js'
 
-function createDocumentStore(object) {
+function createDocumentStore(object: TemplateElement) {
+  const objectsById: Record<string, TemplateElement> = { [object.id]: object }
   return {
-    objectsById: { [object.id]: object },
-    updateObjectProps(objectId, patch) {
-      const current = this.objectsById[objectId]
+    objectsById,
+    updateObjectProps(objectId: string, patch: ObjectPatch): boolean {
+      const current = objectsById[objectId]
       if (!current) {
         return false
       }
-      this.objectsById[objectId] = { ...current, ...patch }
+      objectsById[objectId] = { ...current, ...patch }
       return true
     },
-    restoreObjectSnapshot(objectId, snapshot) {
-      if (!this.objectsById[objectId]) {
+    restoreObjectSnapshot(objectId: string, snapshot: TemplateElement): boolean {
+      if (!objectsById[objectId]) {
         return false
       }
-      this.objectsById[objectId] = structuredClone(snapshot)
+      objectsById[objectId] = structuredClone(snapshot)
       return true
     },
   }
 }
 describe('update object property command', () => {
   it('restores the complete original object and redoes the latest coalesced patch', () => {
-    const original = {
+    const original = createElement('text', {
       id: 'text-1',
       content: 'Before',
       locked: false,
       props: {},
       style: { color: '#000000' },
-    }
+    })
     const documentStore = createDocumentStore(structuredClone(original))
     const command = createUpdateObjectPropsCommand(documentStore, original.id, {
       content: 'First input',
-      editorHints: { rowCount: 3 },
+      editorHints: { omitRows: false, rowCount: 3 },
     })
-    command.execute()
+    required(command).execute()
     documentStore.updateObjectProps(original.id, {
       content: 'Latest input',
-      editorHints: { rowCount: 5 },
+      editorHints: { omitRows: false, rowCount: 5 },
     })
-    command.setPatch({
+    required(command).setPatch({
       content: 'Latest input',
-      editorHints: { rowCount: 5 },
+      editorHints: { omitRows: false, rowCount: 5 },
     })
-    command.undo()
+    required(command).undo()
     expect(documentStore.objectsById[original.id]).toEqual(original)
-    command.execute()
+    required(command).execute()
     expect(documentStore.objectsById[original.id]).toMatchObject({
       content: 'Latest input',
       editorHints: { rowCount: 5 },

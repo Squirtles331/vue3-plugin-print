@@ -1,9 +1,12 @@
-import type { TemplateGroup } from '../../types.js'
-import type { useEditorDocumentStore } from '../stores/documentStore.js'
+import type { TemplateElement, TemplateGroup } from '../../types.js'
 import type { EditorCommand } from '../stores/historyStore.js'
 import { cloneDeep, createId } from '../../core/clone.js'
 
-type DocumentStore = ReturnType<typeof useEditorDocumentStore>
+interface DocumentStore {
+  pages: Array<{ id: string, groups: TemplateGroup[] }>
+  objectsById: Record<string, Pick<TemplateElement, 'pageId'> | undefined>
+  setPageGroups: (pageId: string, groups: readonly TemplateGroup[]) => void
+}
 function pageGroups(documentStore: DocumentStore, pageId: string): TemplateGroup[] {
   return cloneDeep(documentStore.pages.find(page => page.id === pageId)?.groups || [])
 }

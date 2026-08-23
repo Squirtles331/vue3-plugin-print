@@ -46,7 +46,19 @@ if (!npmCli) {
   throw new Error('The package artifact check must be run through npm.')
 }
 const output = execFileSync(process.execPath, [npmCli, 'pack', '--dry-run', '--json'], { encoding: 'utf8' })
-const [packed] = JSON.parse(output)
+interface PackedFile { path: string }
+interface PackResult { files: PackedFile[] }
+function isPackResult(value: unknown): value is PackResult {
+  if (!value || typeof value !== 'object' || !Object.hasOwn(value, 'files')) {
+    return false
+  }
+  const files = Reflect.get(value, 'files')
+  return Array.isArray(files) && files.every(file => file !== null && typeof file === 'object' && typeof Reflect.get(file, 'path') === 'string')
+}
+const packOutput: unknown = JSON.parse(output)
+assert.ok(Array.isArray(packOutput), 'npm pack JSON output must be an array.')
+const packed = packOutput[0]
+assert.ok(isPackResult(packed), 'npm pack JSON output is missing its file list.')
 const packedFiles = new Set(packed.files.map(file => file.path))
 for (const file of ['dist/index.js', 'dist/index.cjs', 'dist/index.d.ts', 'dist/print-designer/types.d.ts', 'dist/style.css']) {
   assert.equal(packedFiles.has(file), true, `npm pack excludes ${file}`)

@@ -1,17 +1,20 @@
+import type { ElementProperties } from '../src/print-designer/types.js'
 // @vitest-environment jsdom
 import assert from 'node:assert/strict'
 import { mount } from '@vue/test-utils'
 import { it } from 'vitest'
+import { createElement } from '../src/print-designer/core/elementFactory.js'
 import { calculateTableSummary, formatTableSummaryCell } from '../src/print-designer/core/tableSummary.js'
 import RuntimeDocument from '../src/print-designer/runtime/RuntimeDocument.vue'
 import { createBlankTemplateDocument } from '../src/print-designer/template/templateDocument.js'
+import { required } from './testUtils.js'
 
-function createTableDocument(props) {
+function createTableDocument(props: ElementProperties) {
   return createBlankTemplateDocument({
     pages: [{
       id: 'page-1',
       title: 'Page 1',
-      elements: [{
+      elements: [createElement('table', {
         id: 'items',
         type: 'table',
         x: 10,
@@ -20,7 +23,7 @@ function createTableDocument(props) {
         height: 32,
         props,
         style: {},
-      }],
+      })],
     }],
   })
 }
@@ -51,8 +54,8 @@ it('runtime table summaries use fragment rows for page totals and all rows for g
   const wrapper = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode: 'preview' } })
   const pages = wrapper.findAll('.runtime-page')
   assert.equal(pages.length, 2)
-  assert.deepEqual(pages[0].findAll('tfoot td').map(cell => cell.text()), ['Summary', '3', '60.00'])
-  assert.deepEqual(pages[1].findAll('tfoot td').map(cell => cell.text()), ['Summary', '3', '60.00'])
+  assert.deepEqual(required(pages[0]).findAll('tfoot td').map(cell => cell.text()), ['Summary', '3', '60.00'])
+  assert.deepEqual(required(pages[1]).findAll('tfoot td').map(cell => cell.text()), ['Summary', '3', '60.00'])
   wrapper.unmount()
 })
 it('runtime table uses a single preview placeholder row and omits it when printing', () => {
@@ -61,7 +64,9 @@ it('runtime table uses a single preview placeholder row and omits it when printi
   const printed = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode: 'print' } })
   assert.equal(preview.findAll('.runtime-table tbody tr').length, 1)
   assert.equal(preview.find('.runtime-table__empty').text(), 'No data')
-  assert.equal(preview.find('.runtime-element--table').element.style.height, 'auto')
+  const tableElement = preview.get('.runtime-element--table').element
+  assert.ok(tableElement instanceof HTMLElement)
+  assert.equal(tableElement.style.height, 'auto')
   assert.equal(printed.findAll('.runtime-table tbody tr').length, 0)
   preview.unmount()
   printed.unmount()
@@ -80,12 +85,12 @@ it('runtime pagination keeps a merged row group in one table fragment', () => {
     rowHeight: 8,
     autoPaginate: true,
   })
-  document.pages[0].elements[0].height = 20
+  required(required(document.pages[0]).elements[0]).height = 20
   const wrapper = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode: 'preview' } })
   const pages = wrapper.findAll('.runtime-page')
   assert.equal(pages.length, 2)
-  assert.equal(pages[0].findAll('tbody tr').length, 2)
-  assert.equal(pages[0].find('tbody td').attributes('rowspan'), '2')
-  assert.deepEqual(pages[1].findAll('tbody td').map(cell => cell.text()), ['Last', '3'])
+  assert.equal(required(pages[0]).findAll('tbody tr').length, 2)
+  assert.equal(required(pages[0]).find('tbody td').attributes('rowspan'), '2')
+  assert.deepEqual(required(pages[1]).findAll('tbody td').map(cell => cell.text()), ['Last', '3'])
   wrapper.unmount()
 })

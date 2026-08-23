@@ -26,7 +26,7 @@ afterEach(() => {
   messageBox.confirm.mockReset()
 })
 it('template library emits a confirmed delete intent', async () => {
-  messageBox.confirm.mockResolvedValue()
+  messageBox.confirm.mockResolvedValue(undefined)
   const wrapper = mountLibrary()
   await wrapper.get('.template-library__delete').trigger('click')
   await flushPromises()
@@ -39,7 +39,7 @@ it('template library emits a confirmed local reset intent and ignores cancellati
   await wrapper.get('.template-library__actions button').trigger('click')
   await flushPromises()
   assert.equal(wrapper.emitted('clear'), undefined)
-  messageBox.confirm.mockResolvedValueOnce()
+  messageBox.confirm.mockResolvedValueOnce(undefined)
   await wrapper.get('.template-library__actions button').trigger('click')
   await flushPromises()
   assert.deepEqual(wrapper.emitted('clear'), [[]])

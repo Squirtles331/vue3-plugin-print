@@ -8,6 +8,6 @@
     "declarationMap": true,
     "emitDeclarationOnly": true
   },
-  "include": ["src/**/*.ts", "src/**/*.vue"],
+  "include": ["auto-imports.d.ts", "src/**/*.ts", "src/**/*.vue"],
   "exclude": ["src/main.ts", "src/App.vue"]
 }

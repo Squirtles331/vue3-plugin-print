@@ -1,6 +1,7 @@
 import type {
   ElementProperties,
   RuntimeBindingStatus,
+  RuntimeDataPathResult,
   RuntimeMultiLabelResult,
   RuntimeResolvedValue,
   RuntimeTableResult,
@@ -13,12 +14,6 @@ import type {
   UnknownRecord,
 } from '../types.js'
 import { isRecord } from '../types.js'
-
-interface DataPathResult {
-  found: boolean
-  value: unknown
-  path: string
-}
 
 interface RuntimeCollectionResult {
   value: unknown[]
@@ -47,7 +42,7 @@ function normalizePath(path: unknown): string {
     .replace(/\[(?:"([^"]+)"|'([^']+)'|(\d+))\]/g, (_match: string, quoted: string | undefined, singleQuoted: string | undefined, numericIndex: string | undefined) => `.${quoted || singleQuoted || numericIndex || ''}`)
     .replace(/^\.+|\.+$/g, '')
 }
-export function resolveDataPath(data: unknown, path: unknown): DataPathResult {
+export function resolveDataPath(data: unknown, path: unknown): RuntimeDataPathResult {
   const normalized = normalizePath(path)
   if (!normalized) {
     return { found: false, value: undefined, path: normalized }

@@ -18,6 +18,7 @@ interface LayoutStore {
   removeObjects: (ids: readonly string[]) => boolean
   setPageObjectOrder: (pageId: string, ids: readonly string[]) => boolean
 }
+type PatchStore = Pick<LayoutStore, 'applyObjectPatches' | 'objectsById'>
 
 function number(value: unknown, fallback = 0): number {
   const parsed = Number(value)
@@ -147,7 +148,7 @@ function unlockedOrder(currentIds: readonly string[], objectsById: ObjectMap, se
 export function createOrderIds(currentIds: readonly string[], objectsById: ObjectMap, selectedIds: readonly string[], action: 'front' | 'back'): string[] {
   return unlockedOrder(currentIds, objectsById, selectedIds, action)
 }
-export function createPatchTransactionCommand(documentStore: LayoutStore, label: string, patches: readonly ObjectPatchEntry[], { previousPatches = null }: { previousPatches?: readonly ObjectPatchEntry[] | null } = {}) {
+export function createPatchTransactionCommand(documentStore: PatchStore, label: string, patches: readonly ObjectPatchEntry[], { previousPatches = null }: { previousPatches?: readonly ObjectPatchEntry[] | null } = {}) {
   const effective = patches.filter(({ id, patch }) => documentStore.objectsById[id] && Object.keys(patch || {}).length)
   const previous = Array.isArray(previousPatches)
     ? cloneDeep(previousPatches)

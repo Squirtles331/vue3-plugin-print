@@ -1,3 +1,4 @@
+import type { TemplateElement } from '../src/print-designer/types.js'
 // @vitest-environment jsdom
 import assert from 'node:assert/strict'
 import { mount } from '@vue/test-utils'
@@ -5,21 +6,26 @@ import { createPinia, setActivePinia } from 'pinia'
 import { it } from 'vitest'
 import { nextTick } from 'vue'
 import TableElement from '../src/print-designer/components/elements/TableElement.vue'
+import { createElement } from '../src/print-designer/core/elementFactory.js'
 import { buildTableInsertOverrides, TABLE_INSERT_MODES } from '../src/print-designer/core/tableInsertBuilder.js'
+import { normalizeTableRows } from '../src/print-designer/core/tableModel.js'
 import { useEditorDocumentStore } from '../src/print-designer/editor/stores/documentStore.js'
 import { useEditorHistoryStore } from '../src/print-designer/editor/stores/historyStore.js'
 import { useEditorSelectionStore } from '../src/print-designer/editor/stores/selectionStore.js'
+import { required } from './testUtils.js'
 
-function mountTable(object) {
+function mountTable(object: TemplateElement) {
   const pinia = createPinia()
   setActivePinia(pinia)
   return mount(TableElement, { props: { object }, global: { plugins: [pinia] } })
 }
-function createTableObject(overrides = {}) {
-  return {
+function createTableObject(overrides: Partial<TemplateElement> = {}): TemplateElement {
+  const base = createElement('table')
+  return createElement('table', {
     id: 'table-1',
     ...overrides,
     props: {
+      ...base.props,
       columns: [
         { key: 'name', title: 'Name', width: 2 },
         { key: 'amount', title: 'Amount', width: 1, align: 'right' },
@@ -36,12 +42,13 @@ function createTableObject(overrides = {}) {
       ...overrides.editorHints,
     },
     style: {
+      ...base.style,
       borderWidth: 1,
       borderColor: '#0f172a',
       padding: 0,
       ...overrides.style,
     },
-  }
+  })
 }
 it('table element renders semantic columns and preserves merged cell metadata', () => {
   const object = createTableObject({
@@ -59,7 +66,9 @@ it('table element renders semantic columns and preserves merged cell metadata', 
   assert.equal(wrapper.find('tbody td').attributes('colspan'), '2')
   assert.equal(wrapper.findAll('tbody td').length, 1)
   assert.equal(wrapper.find('tfoot td').attributes('rowspan'), '2')
-  assert.equal(wrapper.find('tbody td').element.style.backgroundColor, 'rgb(255, 0, 0)')
+  const tableCell = wrapper.get('tbody td').element
+  assert.ok(tableCell instanceof HTMLElement)
+  assert.equal(tableCell.style.backgroundColor, 'rgb(255, 0, 0)')
   wrapper.unmount()
 })
 it('table element keeps bindings and resolves formatted nested values', () => {
@@ -108,7 +117,9 @@ it('selected table edits only design sample data and creates an undoable command
   await editor.setValue('Edited draft')
   await editor.trigger('keydown', { key: 'Enter', shiftKey: false, isComposing: false })
   await nextTick()
-  assert.equal(documentStore.objectsById[object.id].props.sampleData[0].name, 'Edited draft')
+  const updated = required(documentStore.objectsById[object.id])
+  const rows = normalizeTableRows(updated.props.sampleData, updated.props.columns)
+  assert.equal(required(rows[0]).name, 'Edited draft')
   assert.equal(historyStore.undoStack.length, 1)
   wrapper.unmount()
 })

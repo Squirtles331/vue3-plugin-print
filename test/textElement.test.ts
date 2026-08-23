@@ -1,3 +1,4 @@
+import type { TemplateElement, UnknownRecord } from '../src/print-designer/types.js'
 // @vitest-environment jsdom
 import assert from 'node:assert/strict'
 import { mount } from '@vue/test-utils'
@@ -6,15 +7,16 @@ import { it } from 'vitest'
 import { nextTick } from 'vue'
 import TextElement from '../src/print-designer/components/elements/TextElement.vue'
 import PaperCanvas from '../src/print-designer/components/layout/PaperCanvas.vue'
+import { createElement } from '../src/print-designer/core/elementFactory.js'
 import { useEditorDocumentStore } from '../src/print-designer/editor/stores/documentStore.js'
 import { useEditorHistoryStore } from '../src/print-designer/editor/stores/historyStore.js'
 import { useEditorPreviewStore } from '../src/print-designer/editor/stores/previewStore.js'
 import { useEditorSelectionStore } from '../src/print-designer/editor/stores/selectionStore.js'
+import { required } from './testUtils.js'
 
-function createTextObject(overrides = {}) {
-  return {
+function createTextObject(overrides: Partial<TemplateElement> = {}): TemplateElement {
+  return createElement('text', {
     id: 'text-1',
-    type: 'text',
     content: 'Draft text',
     variable: '',
     locked: false,
@@ -34,12 +36,12 @@ function createTextObject(overrides = {}) {
     props: {
       writingMode: 'horizontal-tb',
       whiteSpace: 'pre-wrap',
-      ...overrides.props,
+      ...(overrides.props || {}),
     },
     ...overrides,
-  }
+  })
 }
-function createMountedText(object, { selected = true, runtimeData = {} } = {}) {
+function createMountedText(object: TemplateElement, { selected = true, runtimeData = {} }: { selected?: boolean, runtimeData?: UnknownRecord } = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const documentStore = useEditorDocumentStore()
@@ -76,13 +78,13 @@ it('selected text commits the authored fallback once and keeps runtime data read
   await editor.setValue('Edited fallback')
   await editor.trigger('keydown', { key: 'Enter', shiftKey: false, isComposing: false })
   await nextTick()
-  assert.equal(documentStore.objectsById[object.id].content, 'Edited fallback')
+  assert.equal(required(documentStore.objectsById[object.id]).content, 'Edited fallback')
   assert.deepEqual(previewStore.runtimeData, { customer: { name: 'Ada' } })
   assert.equal(historyStore.undoStack.length, 1)
   historyStore.undo()
-  assert.equal(documentStore.objectsById[object.id].content, 'Fallback')
+  assert.equal(required(documentStore.objectsById[object.id]).content, 'Fallback')
   historyStore.redo()
-  assert.equal(documentStore.objectsById[object.id].content, 'Edited fallback')
+  assert.equal(required(documentStore.objectsById[object.id]).content, 'Edited fallback')
   wrapper.unmount()
 })
 it('text inline editing preserves Shift+Enter and cancels with Escape', async () => {
@@ -96,7 +98,7 @@ it('text inline editing preserves Shift+Enter and cancels with Escape', async ()
   await editor.trigger('keydown', { key: 'Escape' })
   await nextTick()
   assert.equal(wrapper.find('textarea').exists(), false)
-  assert.equal(documentStore.objectsById[object.id].content, 'Draft text')
+  assert.equal(required(documentStore.objectsById[object.id]).content, 'Draft text')
   assert.equal(historyStore.undoStack.length, 0)
   wrapper.unmount()
 })
@@ -108,7 +110,7 @@ it('text inline editing commits on blur', async () => {
   await editor.setValue('Saved on blur')
   await editor.trigger('blur')
   await nextTick()
-  assert.equal(documentStore.objectsById[object.id].content, 'Saved on blur')
+  assert.equal(required(documentStore.objectsById[object.id]).content, 'Saved on blur')
   assert.equal(historyStore.undoStack.length, 1)
   wrapper.unmount()
 })
@@ -121,32 +123,32 @@ it('text inline editing saves when its selection changes', async () => {
   await wrapper.find('textarea').setValue('Saved on switch')
   selectionStore.select(other.id)
   await nextTick()
-  assert.equal(documentStore.objectsById[object.id].content, 'Saved on switch')
+  assert.equal(required(documentStore.objectsById[object.id]).content, 'Saved on switch')
   wrapper.unmount()
 })
 it('quick toolbar formats a single unlocked text element and stays hidden for locked text', async () => {
   const object = createTextObject()
   const { wrapper, documentStore, historyStore } = createMountedText(object)
   await nextTick()
-  const boldButton = document.body.querySelector('button[aria-label=\'粗体\']')
+  const boldButton = document.body.querySelector<HTMLButtonElement>('button[aria-label=\'粗体\']')
   assert.ok(boldButton)
   boldButton.click()
   await nextTick()
-  assert.equal(documentStore.objectsById[object.id].style.fontWeight, 'bold')
+  assert.equal(required(documentStore.objectsById[object.id]).style.fontWeight, 'bold')
   assert.equal(historyStore.undoStack.length, 1)
-  await wrapper.setProps({ object: documentStore.objectsById[object.id] })
-  const writingButton = document.body.querySelector('button[aria-label=\'竖排文字\']')
+  await wrapper.setProps({ object: required(documentStore.objectsById[object.id]) })
+  const writingButton = document.body.querySelector<HTMLButtonElement>('button[aria-label=\'竖排文字\']')
   assert.ok(writingButton)
   writingButton.click()
   await nextTick()
-  assert.equal(documentStore.objectsById[object.id].props.writingMode, 'vertical-rl')
-  await wrapper.setProps({ object: documentStore.objectsById[object.id] })
-  const fontSizeInput = document.body.querySelector('input[aria-label=\'字号\']')
+  assert.equal(required(documentStore.objectsById[object.id]).props.writingMode, 'vertical-rl')
+  await wrapper.setProps({ object: required(documentStore.objectsById[object.id]) })
+  const fontSizeInput = document.body.querySelector<HTMLInputElement>('input[aria-label=\'字号\']')
   assert.ok(fontSizeInput)
   fontSizeInput.value = '999'
   fontSizeInput.dispatchEvent(new Event('change', { bubbles: true }))
   await nextTick()
-  assert.equal(documentStore.objectsById[object.id].style.fontSize, 240)
+  assert.equal(required(documentStore.objectsById[object.id]).style.fontSize, 240)
   wrapper.unmount()
   const locked = createTextObject({ id: 'text-locked', locked: true })
   const mountedLocked = createMountedText(locked)

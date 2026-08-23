@@ -4,6 +4,11 @@ import type { EditorCommand } from '../stores/historyStore.js'
 import { cloneDeep } from '../../core/clone.js'
 
 type DocumentStore = ReturnType<typeof useEditorDocumentStore>
+interface UpdateObjectStore {
+  objectsById: Record<string, TemplateElement>
+  updateObjectProps: (objectId: string, patch: ObjectPatch) => boolean
+  restoreObjectSnapshot?: (objectId: string, snapshot: TemplateElement) => boolean
+}
 export function createAddObjectCommand(documentStore: DocumentStore, object: TemplateElement): EditorCommand {
   return {
     id: `add-object-${object.id}`,
@@ -53,7 +58,7 @@ export function createRemoveObjectsCommand(documentStore: DocumentStore, objectI
 export interface UpdateObjectPropsCommand extends EditorCommand {
   setPatch: (patch: ObjectPatch) => void
 }
-export function createUpdateObjectPropsCommand(documentStore: DocumentStore, objectId: string, patch: ObjectPatch): UpdateObjectPropsCommand | null {
+export function createUpdateObjectPropsCommand(documentStore: UpdateObjectStore, objectId: string, patch: ObjectPatch): UpdateObjectPropsCommand | null {
   const currentObject = documentStore.objectsById[objectId]
   if (!currentObject) {
     return null

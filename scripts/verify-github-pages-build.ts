@@ -11,7 +11,7 @@ const repositoryName = 'vue3-plugin-print'
 const docsDist = resolve('docs', '.vitepress', 'dist')
 const docsIndexPath = resolve(docsDist, 'index.html')
 const demoIndexPath = resolve(docsDist, 'demo', 'index.html')
-function resolveExpectedBasePath() {
+function resolveExpectedBasePath(): string {
   const configuredBase = process.env.VITEPRESS_BASE || process.env.VITE_BASE_URL
   if (typeof configuredBase === 'string' && configuredBase.trim()) {
     const normalizedBase = configuredBase.trim().replace(/^\/+|\/+$/g, '')
@@ -19,7 +19,7 @@ function resolveExpectedBasePath() {
   }
   return `/${repositoryName}/`
 }
-function joinBase(base, child) {
+function joinBase(base: string, child: string): string {
   const normalizedBase = base.replace(/\/+$/, '')
   return `${normalizedBase}/${child.replace(/^\/+|\/+$/g, '')}/`
 }

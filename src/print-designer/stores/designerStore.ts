@@ -1,3 +1,5 @@
+import type { ComputedRef, Ref } from 'vue'
+import type { UnitValue } from '../core/constants'
 import type { TemplateElement, UnknownRecord } from '../types.js'
 /**
  * 打印设计器核心状态 (Pinia setup store)
@@ -9,10 +11,52 @@ import { DEFAULT_CANVAS_SIZE, HistoryAction, Unit } from '../core/constants'
 
 interface DesignerPage { id: string, elements: TemplateElement[] }
 interface DesignerGuide { id: string, axis: 'x' | 'y', position: number }
+interface DesignerLine { enabled: boolean, offset: number }
+interface DesignerWatermark {
+  enabled: boolean
+  text: string
+  angle: number
+  color: string
+  opacity: number
+  size: number
+  density: number
+}
+interface DesignerStoreSetup {
+  pages: Ref<DesignerPage[]>
+  currentPageIndex: Ref<number>
+  selectedElementIds: Ref<string[]>
+  canvasSize: Ref<{ width: number, height: number }>
+  zoom: Ref<number>
+  unit: Ref<UnitValue>
+  showGrid: Ref<boolean>
+  gridSize: Ref<number>
+  snapToGrid: Ref<boolean>
+  headerLine: Ref<DesignerLine>
+  footerLine: Ref<DesignerLine>
+  watermark: Ref<DesignerWatermark>
+  guides: Ref<DesignerGuide[]>
+  clipboard: Ref<TemplateElement[]>
+  tableSelection: Ref<UnknownRecord | null>
+  historyPastActionKeys: Ref<string[]>
+  historyFutureActionKeys: Ref<string[]>
+  currentPage: ComputedRef<DesignerPage | null>
+  currentElements: ComputedRef<TemplateElement[]>
+  totalPages: ComputedRef<number>
+  elementCount: ComputedRef<number>
+  selectedElements: ComputedRef<TemplateElement[]>
+  selectedElement: ComputedRef<TemplateElement | null | undefined>
+  hasSelection: ComputedRef<boolean>
+  canUndo: ComputedRef<boolean>
+  canRedo: ComputedRef<boolean>
+  findElement: (id: string) => TemplateElement | null
+  pushHistory: (actionKey?: string) => void
+  undo: () => void
+  redo: () => void
+}
 function createEmptyPage(): DesignerPage {
   return { id: createId('page'), elements: [] }
 }
-export const useDesignerStore = defineStore('printDesigner', () => {
+export const useDesignerStore = defineStore('printDesigner', (): DesignerStoreSetup => {
   // ============ state ============
   const pages = ref<DesignerPage[]>([createEmptyPage()])
   const currentPageIndex = ref(0)

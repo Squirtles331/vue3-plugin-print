@@ -6,14 +6,14 @@ const npmCli = process.env.npm_execpath
 if (!npmCli) {
   throw new Error('The Pages build script must be run through npm.')
 }
-function normalizeBase(value) {
+function normalizeBase(value: unknown): string {
   if (typeof value !== 'string' || !value.trim()) {
     return '/'
   }
   const normalized = value.trim().replace(/^\/+|\/+$/g, '')
   return normalized ? `/${normalized}/` : '/'
 }
-function joinBase(base, child) {
+function joinBase(base: string, child: string): string {
   return `${normalizeBase(base)}${child.replace(/^\/+|\/+$/g, '')}/`
 }
 const pagesBase = normalizeBase(process.env.VITEPRESS_BASE || process.env.VITE_BASE_URL)

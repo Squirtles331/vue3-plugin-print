@@ -4,6 +4,7 @@ import { afterEach, it, vi } from 'vitest'
 import { createElement } from '../src/print-designer/core/elementFactory.js'
 import { createPrintDocumentCss, printRuntimeDocument } from '../src/print-designer/runtime/print.js'
 import { createBlankTemplateDocument } from '../src/print-designer/template/templateDocument.js'
+import { required } from './testUtils.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -17,7 +18,8 @@ it('print CSS uses the authored paper size with the full-sheet coordinate system
 })
 it('browser print prepares runtime-only output inside an isolated iframe', async () => {
   const originalAppendChild = document.body.appendChild.bind(document.body)
-  let printFrame = null
+  let printFrame: HTMLIFrameElement | null = null
+  const capturedFrame = (): HTMLIFrameElement | null => printFrame
   const print = vi.fn()
   vi.spyOn(window, 'setTimeout').mockReturnValue(0 as unknown as NodeJS.Timeout)
   vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
@@ -37,19 +39,22 @@ it('browser print prepares runtime-only output inside an isolated iframe', async
     }],
   })
   await printRuntimeDocument({ document: template, runtimeData: {} })
-  assert.ok(printFrame)
+  const frame = required(capturedFrame())
+  const frameDocument = required(frame.contentDocument)
+  const frameWindow = required(frame.contentWindow)
   assert.equal(print.mock.calls.length, 1)
-  assert.ok(printFrame.contentDocument.querySelector('.runtime-document'))
-  assert.match(printFrame.contentDocument.body.textContent, /Print-ready value/)
-  assert.equal(printFrame.contentDocument.querySelector('.editor-root'), null)
-  assert.equal(printFrame.contentDocument.querySelector('.canvas-object.is-selected'), null)
-  assert.equal(printFrame.contentDocument.querySelector('[data-editor-control]'), null)
-  printFrame.contentWindow.dispatchEvent(new Event('afterprint'))
+  assert.ok(frameDocument.querySelector('.runtime-document'))
+  assert.match(frameDocument.body.textContent, /Print-ready value/)
+  assert.equal(frameDocument.querySelector('.editor-root'), null)
+  assert.equal(frameDocument.querySelector('.canvas-object.is-selected'), null)
+  assert.equal(frameDocument.querySelector('[data-editor-control]'), null)
+  frameWindow.dispatchEvent(new Event('afterprint'))
   assert.equal(document.querySelector('iframe[title="Print template output"]'), null)
 })
 it('browser print waits for machine-readable output before opening the print dialog', async () => {
   const originalAppendChild = document.body.appendChild.bind(document.body)
-  let printFrame = null
+  let printFrame: HTMLIFrameElement | null = null
+  const capturedFrame = (): HTMLIFrameElement | null => printFrame
   const print = vi.fn()
   vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
     const appended = originalAppendChild(node)
@@ -68,11 +73,12 @@ it('browser print waits for machine-readable output before opening the print dia
     }],
   })
   await printRuntimeDocument({ document: template, runtimeData: { trackingNumber: 'ABC-123' }, renderTimeoutMs: 1000 })
-  const barcode = printFrame.contentDocument.querySelector('.runtime-barcode')
+  const frame = required(capturedFrame())
+  const barcode = required(required(frame.contentDocument).querySelector('.runtime-barcode'))
   assert.equal(print.mock.calls.length, 1)
   assert.equal(barcode.getAttribute('data-runtime-status'), 'ready')
   assert.ok(barcode.querySelector('svg'))
-  printFrame.contentWindow.dispatchEvent(new Event('afterprint'))
+  required(frame.contentWindow).dispatchEvent(new Event('afterprint'))
 })
 it('browser print fails clearly and cleans up when image assets time out', async () => {
   const template = createBlankTemplateDocument({

@@ -9,6 +9,11 @@ export type UnknownRecord = Record<string, unknown>
 export function isRecord(value: unknown): value is UnknownRecord {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
+export interface RuntimeDataPathResult {
+  found: boolean
+  value: unknown
+  path: string
+}
 export type PrintElementType = 'text' | 'image' | 'table' | 'barcode' | 'qrcode' | 'pageNumber' | 'line' | 'rect' | 'circle' | 'multiLabel'
 
 export type ElementStyle = CSSProperties & Record<string, string | number | undefined>
@@ -325,10 +330,19 @@ export interface PrintTemplateStudioErrorPayload {
   message: string
   issues?: TemplateIssue[]
 }
+export interface PrintTemplateStudioEditorInstance {
+  loadTemplateDocument: (document: TemplateDocument) => TemplateLoadResult
+  replaceTemplateDocument: (document: TemplateDocument) => Promise<TemplateLoadResult | null>
+  getTemplateDocument: () => TemplateResult
+  getPublishReadyTemplatePayload: () => TemplateResult & {
+    payload?: TemplateDocument | null
+  }
+  print: () => Promise<void>
+}
 export interface PrintTemplateStudioInstance {
-  whenReady: () => Promise<PrintTemplateStudioInstance>
+  whenReady: () => Promise<PrintTemplateStudioEditorInstance>
   loadTemplateDocument: (document: TemplateDocument) => TemplateLoadResult | undefined
-  replaceTemplateDocument: (document: TemplateDocument) => Promise<TemplateLoadResult | null> | undefined
+  replaceTemplateDocument: (document: TemplateDocument) => Promise<TemplateLoadResult | null | undefined>
   getTemplateDocument: () => TemplateResult | undefined
   getPublishReadyTemplatePayload: () => (TemplateResult & {
     payload?: TemplateDocument | null

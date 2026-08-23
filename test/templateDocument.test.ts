@@ -4,9 +4,12 @@ import { reactive } from 'vue'
 import { createElement } from '../src/print-designer/core/elementFactory.js'
 import { getElementPropertyCapability, validateElementProperty } from '../src/print-designer/core/propertyCapabilities.js'
 import { buildTableInsertOverrides, TABLE_INSERT_MODES } from '../src/print-designer/core/tableInsertBuilder.js'
+import { normalizeTableColumns } from '../src/print-designer/core/tableModel.js'
 import { createLocalRuntimeDataDraftRepository } from '../src/print-designer/template/runtimeDataDraftRepository.js'
 import { createBlankTemplateDocument, createPublishReadyTemplatePayload, serializeTemplateDocument, validateTemplateDocument } from '../src/print-designer/template/templateDocument.js'
 import { createLocalTemplateRepository } from '../src/print-designer/template/templateRepository.js'
+import { isRecord } from '../src/print-designer/types.js'
+import { MemoryStorage, required } from './testUtils.js'
 
 it('new elements reserve business data for table line-item presets only', () => {
   const text = createElement('text')
@@ -15,9 +18,9 @@ it('new elements reserve business data for table line-item presets only', () => 
   const labels = createElement('multiLabel')
   assert.equal(text.content, '')
   assert.equal(barcode.content, '')
-  assert.equal(table.props.sampleData.length, 26)
-  assert.equal(table.props.footerData.length, 3)
-  assert.deepEqual(table.props.columns.map(column => column.key), ['id', 'name', 'qty', 'price', 'total'])
+  assert.equal(table.props.sampleData?.length, 26)
+  assert.equal(table.props.footerData?.length, 3)
+  assert.deepEqual(normalizeTableColumns(table.props.columns).map(column => column.key), ['id', 'name', 'qty', 'price', 'total'])
   assert.equal('customScript' in table.props, false)
   assert.deepEqual(table.props.transform, {})
   assert.equal(labels.props.dataVariable, '')
@@ -59,10 +62,15 @@ it('normalizes v2 table data into the safe editable cell model', () => {
       }],
     }],
   })
-  const table = result.document.pages[0].elements[0]
-  assert.equal(table.props.columns[0].key, 'amount')
-  assert.equal(table.props.sampleData[0].amount.value, 3)
-  assert.deepEqual(table.props.sampleData[0].amount.style, { backgroundColor: '#ffffff' })
+  const document = required(result.document, 'Expected normalized template document.')
+  const table = required(document.pages[0]?.elements[0], 'Expected normalized table element.')
+  assert.equal(normalizeTableColumns(table.props.columns)[0]?.key, 'amount')
+  const sampleRow = required(table.props.sampleData?.[0], 'Expected normalized sample row.')
+  assert.ok(isRecord(sampleRow))
+  const amount = sampleRow.amount
+  assert.ok(isRecord(amount))
+  assert.equal(amount.value, 3)
+  assert.deepEqual(amount.style, { backgroundColor: '#ffffff' })
   assert.deepEqual(table.props.rowHeights, { body: { 0: 9 }, footer: { 1: 7 } })
 })
 it('template serialization strips editor-only page state', () => {
@@ -71,14 +79,15 @@ it('template serialization strips editor-only page state', () => {
   })
   const result = serializeTemplateDocument(template)
   assert.equal(result.valid, true)
-  assert.equal(result.document.schemaVersion, 2)
-  assert.deepEqual(result.document.pages[0].groups, [])
-  assert.equal('isCurrent' in result.document.pages[0], false)
-  assert.equal('selected' in result.document.pages[0].elements[0], false)
+  const document = required(result.document, 'Expected serialized template document.')
+  const page = required(document.pages[0], 'Expected serialized page.')
+  assert.equal(document.schemaVersion, 2)
+  assert.deepEqual(page.groups, [])
+  assert.equal('isCurrent' in page, false)
+  assert.equal('selected' in required(page.elements[0], 'Expected serialized element.'), false)
 })
 it('local repository persists normalized templates', async () => {
-  const memory = new Map()
-  const storage = { getItem: key => memory.get(key) || null, setItem: (key, value) => memory.set(key, value) }
+  const storage = new MemoryStorage()
   const repository = createLocalTemplateRepository({ storage })
   const document = createBlankTemplateDocument({ meta: { name: 'Invoice' } })
   const saved = await repository.save(document)
@@ -87,8 +96,7 @@ it('local repository persists normalized templates', async () => {
   assert.equal(validateTemplateDocument(saved).valid, true)
 })
 it('local repository deletes saved templates and clears only its own collection', async () => {
-  const memory = new Map()
-  const storage = { getItem: key => memory.get(key) || null, setItem: (key, value) => memory.set(key, value) }
+  const storage = new MemoryStorage()
   const repository = createLocalTemplateRepository({ storage, key: 'release-test-templates' })
   const first = await repository.save(createBlankTemplateDocument({ meta: { name: 'First' } }))
   const second = await repository.save(createBlankTemplateDocument({ meta: { name: 'Second' } }))
@@ -96,13 +104,13 @@ it('local repository deletes saved templates and clears only its own collection'
   assert.equal(await repository.delete(first.id), true)
   assert.equal(await repository.delete(first.id), false)
   assert.deepEqual((await repository.list()).map(template => template.id), [second.id])
+  assert.ok(repository.clear)
   await repository.clear()
   assert.deepEqual(await repository.list(), [])
   assert.equal(storage.getItem('unrelated-preference'), 'preserve-me')
 })
 it('local repository rejects v1 records when they are read', async () => {
-  const memory = new Map()
-  const storage = { getItem: key => memory.get(key) || null, setItem: (key, value) => memory.set(key, value) }
+  const storage = new MemoryStorage()
   const repository = createLocalTemplateRepository({ storage, key: 'legacy-read-templates' })
   const legacy = { schemaVersion: 1, id: 'legacy-record', meta: { name: 'Legacy record', unit: 'mm' }, pages: [{ id: 'page-1', elements: [] }] }
   storage.setItem('legacy-read-templates', JSON.stringify({ 'legacy-record': legacy }))
@@ -116,7 +124,7 @@ it('rejects v1 templates instead of migrating them', () => {
   })
   assert.equal(result.valid, false)
   assert.equal(result.document, null)
-  assert.match(result.issues[0].message, /Only template schema version 2/)
+  assert.match(required(result.issues[0], 'Expected schema issue.').message, /Only template schema version 2/)
 })
 it('rejects removed v1 field aliases even when a document claims schema v2', () => {
   const result = validateTemplateDocument({
@@ -141,17 +149,16 @@ it('normalizes v2 same-page groups and reports invalid group constraints', () =>
     pages: [{ id: 'page-1', elements: [first, second], groups: [{ id: 'group-1', name: 'Address', elementIds: ['text-1', 'text-2'] }] }],
   })
   const invalid = validateTemplateDocument({
-    ...valid.document,
-    pages: [{ ...valid.document.pages[0], groups: [{ id: 'group-1', elementIds: ['text-1', 'text-1'] }] }],
+    ...required(valid.document, 'Expected valid grouped document.'),
+    pages: [{ ...required(valid.document?.pages[0], 'Expected valid grouped page.'), groups: [{ id: 'group-1', elementIds: ['text-1', 'text-1'] }] }],
   })
   assert.equal(valid.valid, true)
-  assert.deepEqual(valid.document.pages[0].groups[0].elementIds, ['text-1', 'text-2'])
+  assert.deepEqual(required(valid.document?.pages[0]?.groups[0], 'Expected normalized group.').elementIds, ['text-1', 'text-2'])
   assert.equal(invalid.valid, false)
   assert.ok(invalid.issues.some(issue => issue.path.endsWith('groups[0].elementIds')))
 })
 it('runtime data drafts are isolated per template and never enter template JSON', async () => {
-  const memory = new Map()
-  const storage = { getItem: key => memory.get(key) || null, setItem: (key, value) => memory.set(key, value) }
+  const storage = new MemoryStorage()
   const drafts = createLocalRuntimeDataDraftRepository({ storage, key: 'test-runtime-drafts' })
   const document = createBlankTemplateDocument({ id: 'template-a' })
   await drafts.save('template-a', { customer: { name: 'Ada' } })
@@ -163,14 +170,15 @@ it('runtime data drafts are isolated per template and never enter template JSON'
   assert.equal(await drafts.get('template-a'), null)
 })
 it('local repository surfaces corrupt browser storage', async () => {
-  const storage = { getItem: () => 'not-json', setItem: () => { } }
+  const storage = new MemoryStorage()
+  storage.setItem('print-template-studio:templates:v2', 'not-json')
   const repository = createLocalTemplateRepository({ storage })
   await assert.rejects(() => repository.list(), /Unable to read local template storage/)
 })
 it('publish-ready payload only exposes runtime template fields', () => {
   const result = createPublishReadyTemplatePayload(createBlankTemplateDocument())
   assert.equal(result.valid, true)
-  assert.deepEqual(Object.keys(result.payload).sort(), ['id', 'meta', 'pageSettings', 'pages', 'schemaVersion'])
+  assert.deepEqual(Object.keys(required(result.payload, 'Expected publish-ready payload.')).sort(), ['id', 'meta', 'pageSettings', 'pages', 'schemaVersion'])
 })
 it('rejects a non-v2 document unit', () => {
   const result = validateTemplateDocument({
@@ -183,7 +191,7 @@ it('rejects a non-v2 document unit', () => {
 })
 it('reports bounded invalid values without serializing invalid output', () => {
   const template = createBlankTemplateDocument()
-  template.pages[0].elements = [{ ...createElement('barcode'), width: 9, props: { format: 'NOT-A-CODE' } }]
+  required(template.pages[0], 'Expected blank template page.').elements = [{ ...createElement('barcode'), width: 9, props: { format: 'NOT-A-CODE' } }]
   const result = validateTemplateDocument(template)
   assert.equal(result.valid, false)
   assert.ok(result.issues.some(issue => issue.path.endsWith('width')))
@@ -191,7 +199,7 @@ it('reports bounded invalid values without serializing invalid output', () => {
 })
 it('property capability registry declares runtime-backed type-specific fields', () => {
   assert.equal(getElementPropertyCapability('image', 'style', 'objectFit')?.runtimeEffect, 'image')
-  assert.match(validateElementProperty('qrcode', 'props', 'eccLevel', 'invalid'), /eccLevel/)
+  assert.match(required(validateElementProperty('qrcode', 'props', 'eccLevel', 'invalid'), 'Expected invalid eccLevel message.'), /eccLevel/)
   assert.equal(validateElementProperty('table', 'props', 'transform', { type: 'sort', by: 'sku' }), null)
 })
 it('reports unsupported reactive elements without throwing clone errors', () => {
@@ -200,5 +208,5 @@ it('reports unsupported reactive elements without throwing clone errors', () => 
   }))
   const result = validateTemplateDocument(template)
   assert.equal(result.valid, false)
-  assert.match(result.issues.find(issue => issue.path.endsWith('.type')).message, /Unsupported element type/)
+  assert.match(required(result.issues.find(issue => issue.path.endsWith('.type')), 'Expected unsupported element issue.').message, /Unsupported element type/)
 })
