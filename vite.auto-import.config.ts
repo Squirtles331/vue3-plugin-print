@@ -1,9 +1,9 @@
 import AutoImport from 'unplugin-auto-import/vite'
 
-export function createAutoImportPlugin() {
+export function createAutoImportPlugin(options: { dts?: string | false } = {}) {
   return AutoImport({
     imports: ['vue', 'pinia'],
-    dts: 'auto-imports.d.ts',
+    dts: options.dts ?? 'auto-imports.d.ts',
     eslintrc: {
       enabled: false,
     },

@@ -3,7 +3,7 @@
 <script setup>
 import { withBase } from "vitepress";
 
-const demoUrl = withBase("/demo/");
+const demoUrl = import.meta.env.DEV ? "http://localhost:5174/" : withBase("/demo/");
 const scenarios = [
   ["first-print", "首次打印"],
   ["order-template", "订单模板"],

@@ -13,7 +13,7 @@ function normalizeBase(value: unknown): string {
 export default defineConfig({
   root: fileURLToPath(new URL('./docs-demo', import.meta.url)),
   base: normalizeBase(process.env.VITE_DOCS_DEMO_BASE || process.env.VITE_BASE_URL),
-  plugins: [createAutoImportPlugin(), vue()],
+  plugins: [createAutoImportPlugin({ dts: false }), vue()],
   server: {
     host: 'localhost',
     port: 5174,

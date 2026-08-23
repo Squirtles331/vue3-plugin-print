@@ -33,7 +33,7 @@ const documentMaps = [
           <p class="docs-home-eyebrow">
             VISUAL PRINT TEMPLATE DESIGNER
           </p>
-          <h1>把打印模板交给业务，<br><em>把集成复杂度留在组件里。</em></h1>
+          <h1><span>把打印模板交给业务</span><em>让集成复杂度留在组件里。</em></h1>
           <p class="docs-home-hero__lead">
             Vue3 打印模板设计器提供可视化设计、数据绑定、分页预览和浏览器原生打印，让订单、出库单、报表与标签更快接入业务系统。
           </p>

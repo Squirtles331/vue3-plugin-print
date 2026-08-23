@@ -1,4 +1,5 @@
-import { spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
 const environment = {
@@ -13,15 +14,23 @@ const processes = [
 ]
 
 let stopping = false
+function terminate(child: ChildProcess): void {
+  if (!child.pid || child.killed)
+    return
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' })
+    return
+  }
+  child.kill('SIGTERM')
+}
+
 function stop(exitCode: number): void {
   if (stopping)
     return
   stopping = true
-  for (const child of processes) {
-    if (!child.killed)
-      child.kill()
-  }
-  process.exitCode = exitCode
+  for (const child of processes)
+    terminate(child)
+  process.exit(exitCode)
 }
 
 for (const child of processes) {
@@ -35,5 +44,5 @@ for (const child of processes) {
   })
 }
 
-process.on('SIGINT', () => stop(0))
-process.on('SIGTERM', () => stop(0))
+process.once('SIGINT', () => stop(0))
+process.once('SIGTERM', () => stop(0))
