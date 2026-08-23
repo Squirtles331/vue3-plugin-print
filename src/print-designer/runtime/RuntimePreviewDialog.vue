@@ -1,28 +1,13 @@
 <script setup lang="ts">
+import type { RuntimeTemplateDocument, TemplateDocument, UnknownRecord } from '../types.js'
 import PdButton from '../ui/primitives/PdButton.vue'
 import PdDialog from '../ui/primitives/PdDialog.vue'
 import { validatePrintRuntime } from './preflight.js'
 import { printRuntimeDocument } from './print.js'
 import RuntimeDocument from './RuntimeDocument.vue'
 
-const props = defineProps({
-  visible: {
-    type: Boolean,
-    default: false,
-  },
-  document: {
-    type: Object,
-    default: null,
-  },
-  initialData: {
-    type: Object,
-    default: () => ({}),
-  },
-  printPolicy: {
-    type: Object,
-    default: () => ({}),
-  },
-})
+const props = withDefaults(defineProps<{ visible?: boolean, document?: TemplateDocument | null, initialData?: UnknownRecord, printPolicy?: { allowIncomplete?: boolean } }>(), { visible: false, document: null, initialData: () => ({}), printPolicy: () => ({}) })
+const visible = computed(() => props.visible ?? false)
 const emit = defineEmits(['update:visible', 'print-error', 'focus-issue'])
 const runtimeData = computed(() => props.initialData && typeof props.initialData === 'object' && !Array.isArray(props.initialData) ? props.initialData : {})
 const runtimeDataText = computed(() => JSON.stringify(runtimeData.value, null, 2))
@@ -39,6 +24,7 @@ const runtimeErrors = computed(() => runtimeIssues.value.filter(issue => issue.s
 const bindingStats = computed(() => collectBindingStats(resolvedRuntime.value.document))
 const runtimeDataFieldCount = computed(() => Object.keys(runtimeData.value || {}).length)
 const previewReady = computed(() => documentValid.value && !parseError.value)
+const previewDocument = computed(() => previewReady.value ? validatedDocument.value : null)
 const canPrint = computed(() => previewReady.value && !runtimeErrors.value.length)
 const preflightTone = computed(() => {
   if (!documentValid.value || parseError.value || runtimeErrors.value.length) {
@@ -114,6 +100,8 @@ const canvasDescription = computed(() => (previewReady.value ? '此处展示运�
 const previewEmptyTitle = computed(() => (parseError.value ? '运行数据 JSON 有误' : '模板结构未通过'))
 const previewEmptyDescription = computed(() => (parseError.value ? '修复 JSON 格式后即可恢复预览。' : '修复模板结构问题后即可恢复预览。'))
 async function print() {
+  if (!validatedDocument.value)
+    return
   try {
     await printRuntimeDocument({ document: validatedDocument.value, runtimeData: runtimeData.value })
   }
@@ -121,7 +109,7 @@ async function print() {
     emit('print-error', error)
   }
 }
-function collectBindingStats(document) {
+function collectBindingStats(document: RuntimeTemplateDocument | null): { total: number, missing: number } {
   const stats = { total: 0, missing: 0 };
   (document?.pages || []).forEach((page) => {
     (page.elements || []).forEach((element) => {
@@ -132,7 +120,7 @@ function collectBindingStats(document) {
         }
       }
       const table = element.runtime?.table
-      if (table?.path || element.props?.dataVariable) {
+      if (table?.dataPath || element.props.dataVariable) {
         stats.total += 1
         if (table?.dataStatus === 'missing') {
           stats.missing += 1
@@ -221,7 +209,7 @@ function collectBindingStats(document) {
           <strong>{{ canvasTitle }}</strong>
           <span>{{ canvasDescription }}</span>
         </div>
-        <RuntimeDocument v-if="previewReady" :document="validatedDocument" :runtime-data="runtimeData" />
+        <RuntimeDocument v-if="previewDocument" :document="previewDocument" :runtime-data="runtimeData" />
         <div v-else class="runtime-preview__canvas-empty">
           <strong>{{ previewEmptyTitle }}</strong>
           <span>{{ previewEmptyDescription }}</span>

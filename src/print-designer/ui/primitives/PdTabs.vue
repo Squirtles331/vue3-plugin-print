@@ -3,20 +3,25 @@ const props = defineProps({
   modelValue: { type: String, default: '' },
   stretch: { type: Boolean, default: false },
 })
-const emit = defineEmits(['update:modelValue', 'change'])
-const tabs = shallowRef([])
+interface TabRegistration { name: string, label: string }
+interface TabsContext {
+  activeName: ComputedRef<string>
+  registerTab: (tab: TabRegistration) => void
+}
+const emit = defineEmits<{ 'update:modelValue': [name: string], change: [name: string] }>()
+const tabs = shallowRef<TabRegistration[]>([])
 const tabsClass = computed(() => ['pd-tabs', { 'pd-tabs--stretch': props.stretch }])
-function setActive(name) {
+function setActive(name: string): void {
   emit('update:modelValue', name)
   emit('change', name)
 }
-function registerTab(tab) {
+function registerTab(tab: TabRegistration): void {
   if (tabs.value.some(item => item.name === tab.name)) {
     return
   }
   tabs.value = [...tabs.value, tab]
 }
-provide('pdTabs', { activeName: computed(() => props.modelValue), registerTab })
+provide<TabsContext>('pdTabs', { activeName: computed(() => props.modelValue), registerTab })
 </script>
 
 <template>

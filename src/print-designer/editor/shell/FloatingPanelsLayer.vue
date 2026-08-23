@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ViewSettingsPanel from '../panels/ViewSettingsPanel.vue'
+import type { PanelBounds, PanelName, PanelState } from '../stores/shellStore'
 import { useEditorShellStore } from '../stores/shellStore'
 import FloatingPanelFrame from './FloatingPanelFrame.vue'
 import InsertAssetsPanel from './InsertAssetsPanel.vue'
@@ -7,22 +8,19 @@ import InspectorPanelContent from './InspectorPanelContent.vue'
 
 const shellStore = useEditorShellStore()
 const { activeFloatingPanel, panels } = storeToRefs(shellStore)
-const hostRef = ref(null)
-let resizeObserver = null
-let currentDrag = null
-const visiblePanels = computed(() => Object.values(panels.value)
-  .filter(panel => panel.visible)
-  .sort((a, b) => a.zIndex - b.zIndex)
-  .reduce((list, panel) => {
-    if (activeFloatingPanel.value) {
-      return panel.key === activeFloatingPanel.value ? [panel] : list
-    }
-    return [panel]
-  }, []))
-function getHostBounds() {
+interface PanelDragState { panelId: PanelName, startClientX: number, startClientY: number, startX: number, startY: number }
+interface PanelDragPayload { panelId: PanelName, event: PointerEvent }
+const hostRef = ref<HTMLDivElement | null>(null)
+let resizeObserver: ResizeObserver | null = null
+let currentDrag: PanelDragState | null = null
+const visiblePanels = computed<PanelState[]>(() => {
+  const visible = Object.values(panels.value).filter(panel => panel.visible).sort((a, b) => a.zIndex - b.zIndex)
+  return activeFloatingPanel.value ? visible.filter(panel => panel.key === activeFloatingPanel.value) : visible.slice(-1)
+})
+function getHostBounds(): PanelBounds | undefined {
   const host = hostRef.value
   if (!host) {
-    return null
+    return undefined
   }
   return {
     width: host.clientWidth,
@@ -32,7 +30,7 @@ function getHostBounds() {
 function syncPanelBounds() {
   shellStore.ensurePanelBounds(getHostBounds())
 }
-function onDragMove(event) {
+function onDragMove(event: PointerEvent): void {
   if (!currentDrag) {
     return
   }
@@ -40,12 +38,12 @@ function onDragMove(event) {
   const deltaY = event.clientY - currentDrag.startClientY
   shellStore.setPanelPosition(currentDrag.panelId, currentDrag.startX + deltaX, currentDrag.startY + deltaY, getHostBounds())
 }
-function stopDrag() {
+function stopDrag(): void {
   currentDrag = null
   window.removeEventListener('pointermove', onDragMove)
   window.removeEventListener('pointerup', stopDrag)
 }
-function onDragStart(payload) {
+function onDragStart(payload: PanelDragPayload): void {
   if (!payload?.event || payload.event.button !== 0) {
     return
   }

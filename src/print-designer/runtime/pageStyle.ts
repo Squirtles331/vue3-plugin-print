@@ -1,7 +1,10 @@
-export function createRuntimePageStyle(template) {
-  const pageSettings = template?.pageSettings || {}
-  const paper = pageSettings.paper || {}
-  const margin = pageSettings.margin || {}
+import type { CSSProperties } from 'vue'
+import type { TemplateDocument } from '../types.js'
+
+export function createRuntimePageStyle(template: TemplateDocument): CSSProperties {
+  const pageSettings = template.pageSettings
+  const paper = pageSettings.paper
+  const margin = pageSettings.margin
   return {
     'width': `${paper.widthMm || 210}mm`,
     'minHeight': `${paper.heightMm || 297}mm`,
@@ -12,6 +15,6 @@ export function createRuntimePageStyle(template) {
     '--runtime-margin-left': `${margin.left || 0}mm`,
   }
 }
-export function hasRuntimePrintMarks(template) {
-  return template?.pageSettings?.printMarks?.visible === true
+export function hasRuntimePrintMarks(template: TemplateDocument): boolean {
+  return template.pageSettings.printMarks?.visible === true
 }

@@ -1,13 +1,37 @@
+import type { TemplateDocument, TemplateIssue, TemplateRepository, UnknownRecord } from '../types.js'
+import { isRecord } from '../types.js'
 import { createBlankTemplateDocument, serializeTemplateDocument, validateTemplateDocument } from './templateDocument.js'
 
 const DEFAULT_STORAGE_KEY = 'print-template-studio:templates:v2'
-function clone(value) {
+interface LocalTemplateRepositoryOptions {
+  storage?: Storage | null
+  key?: string
+}
+interface RestTemplateRepositoryOptions {
+  baseUrl?: string
+  fetchImpl?: typeof fetch
+  getHeaders?: () => Record<string, string>
+}
+interface TemplateSummary {
+  id: string
+  name: string
+  updatedAt: string
+}
+class TemplateValidationError extends Error {
+  readonly issues: TemplateIssue[]
+
+  constructor(message: string, issues: TemplateIssue[]) {
+    super(message)
+    this.issues = issues
+  }
+}
+function clone<T>(value: T): T {
   if (typeof structuredClone === 'function') {
     return structuredClone(value)
   }
-  return JSON.parse(JSON.stringify(value))
+  return JSON.parse(JSON.stringify(value)) as T
 }
-function getBrowserStorage() {
+function getBrowserStorage(): Storage | null {
   try {
     return globalThis.localStorage
   }
@@ -15,7 +39,10 @@ function getBrowserStorage() {
     return null
   }
 }
-function readCollection(storage, key) {
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback
+}
+function readCollection(storage: Storage | null, key: string): Record<string, unknown> {
   if (!storage) {
     throw new Error('Browser template storage is not available.')
   }
@@ -24,17 +51,17 @@ function readCollection(storage, key) {
     if (!value) {
       return {}
     }
-    const collection = JSON.parse(value)
-    if (!collection || typeof collection !== 'object' || Array.isArray(collection)) {
+    const collection: unknown = JSON.parse(value)
+    if (!isRecord(collection)) {
       throw new Error('Template collection must be a JSON object.')
     }
     return collection
   }
   catch (error) {
-    throw new Error(`Unable to read local template storage: ${error?.message || 'stored templates are corrupted.'}`, { cause: error })
+    throw new Error(`Unable to read local template storage: ${errorMessage(error, 'stored templates are corrupted.')}`, { cause: error })
   }
 }
-function writeCollection(storage, key, collection) {
+function writeCollection(storage: Storage | null, key: string, collection: Record<string, unknown>): void {
   if (!storage) {
     throw new Error('Browser storage is not available.')
   }
@@ -42,49 +69,50 @@ function writeCollection(storage, key, collection) {
     storage.setItem(key, JSON.stringify(collection))
   }
   catch (error) {
-    throw new Error(`Unable to save local template storage: ${error?.message || 'storage write failed.'}`, { cause: error })
+    throw new Error(`Unable to save local template storage: ${errorMessage(error, 'storage write failed.')}`, { cause: error })
   }
 }
-function normalizeRepositoryDocument(document) {
+function normalizeRepositoryDocument(document: unknown): TemplateDocument {
   const result = validateTemplateDocument(document)
-  if (!result.valid) {
-    const error = new Error('Stored template validation failed.')
-    error.issues = result.issues
-    throw error
-  }
+  if (!result.valid || !result.document)
+    throw new TemplateValidationError('Stored template validation failed.', result.issues)
   return result.document
 }
-export function createLocalTemplateRepository({ storage = getBrowserStorage(), key = DEFAULT_STORAGE_KEY } = {}) {
+function templateSummary(value: unknown): TemplateSummary | null {
+  if (!isRecord(value) || typeof value.id !== 'string')
+    return null
+  const meta = isRecord(value.meta) ? value.meta : {}
+  return {
+    id: value.id,
+    name: typeof meta.name === 'string' && meta.name ? meta.name : 'Untitled print template',
+    updatedAt: typeof meta.updatedAt === 'string' ? meta.updatedAt : '',
+  }
+}
+export function createLocalTemplateRepository({ storage = getBrowserStorage(), key = DEFAULT_STORAGE_KEY }: LocalTemplateRepositoryOptions = {}): TemplateRepository {
   return {
     async create(overrides = {}) {
-      return createBlankTemplateDocument(overrides)
+      return createBlankTemplateDocument({ ...overrides })
     },
     async list() {
       return Object.values(readCollection(storage, key))
-        .map(document => ({
-          id: document.id,
-          name: document.meta?.name || 'Untitled print template',
-          updatedAt: document.meta?.updatedAt || '',
-        }))
+        .map(templateSummary)
+        .filter((summary): summary is TemplateSummary => summary !== null)
         .sort((left, right) => String(right.updatedAt).localeCompare(String(left.updatedAt)))
     },
-    async get(id) {
+    async get(id: string) {
       const document = readCollection(storage, key)[id]
       return document ? clone(normalizeRepositoryDocument(document)) : null
     },
-    async save(document) {
+    async save(document: TemplateDocument) {
       const result = serializeTemplateDocument(document)
-      if (!result.valid) {
-        const error = new Error('Template validation failed.')
-        error.issues = result.issues
-        throw error
-      }
+      if (!result.valid || !result.document)
+        throw new TemplateValidationError('Template validation failed.', result.issues)
       const collection = readCollection(storage, key)
       collection[result.document.id] = result.document
       writeCollection(storage, key, collection)
       return clone(result.document)
     },
-    async delete(id) {
+    async delete(id: string) {
       const collection = readCollection(storage, key)
       if (!Object.hasOwn(collection, id)) {
         return false
@@ -98,25 +126,23 @@ export function createLocalTemplateRepository({ storage = getBrowserStorage(), k
     },
   }
 }
-export function createRestTemplateRepository({ baseUrl, fetchImpl = globalThis.fetch, getHeaders = () => ({}) } = {}) {
+export function createRestTemplateRepository({ baseUrl, fetchImpl = globalThis.fetch, getHeaders = () => ({}) }: RestTemplateRepositoryOptions = {}): TemplateRepository {
   if (!baseUrl || typeof fetchImpl !== 'function') {
     throw new Error('A baseUrl and fetch implementation are required for the REST template repository.')
   }
-  const request = async (path, options = {}) => {
-    let response
+  const normalizedBaseUrl = baseUrl.replace(/\/$/, '')
+  const request = async (path: string, options: RequestInit = {}): Promise<unknown> => {
+    let response: Response
     try {
-      response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}${path}`, {
+      const headers = new Headers({ Accept: 'application/json', 'Content-Type': 'application/json', ...getHeaders() })
+      new Headers(options.headers).forEach((value, name) => headers.set(name, value))
+      response = await fetchImpl(`${normalizedBaseUrl}${path}`, {
         ...options,
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-          ...getHeaders(),
-          ...(options.headers || {}),
-        },
+        headers,
       })
     }
     catch (error) {
-      throw new Error(`Template request could not reach the server: ${error?.message || 'network error.'}`, { cause: error })
+      throw new Error(`Template request could not reach the server: ${errorMessage(error, 'network error.')}`, { cause: error })
     }
     if (!response.ok) {
       if (response.status === 409 || response.status === 412) {
@@ -128,7 +154,7 @@ export function createRestTemplateRepository({ baseUrl, fetchImpl = globalThis.f
       return null
     }
     try {
-      return await response.json()
+      return await response.json() as unknown
     }
     catch {
       throw new Error('Template request returned invalid JSON.')
@@ -136,28 +162,29 @@ export function createRestTemplateRepository({ baseUrl, fetchImpl = globalThis.f
   }
   return {
     async create(overrides = {}) {
-      return createBlankTemplateDocument(overrides)
+      return createBlankTemplateDocument({ ...overrides })
     },
     async list() {
-      return request('/templates')
+      const value = await request('/templates')
+      if (!Array.isArray(value))
+        throw new Error('Template list response must be an array.')
+      return value.map(templateSummary).filter((summary): summary is TemplateSummary => summary !== null)
     },
-    async get(id) {
+    async get(id: string) {
       const document = await request(`/templates/${encodeURIComponent(id)}`)
       return document ? normalizeRepositoryDocument(document) : null
     },
-    async save(document) {
+    async save(document: TemplateDocument) {
       const result = serializeTemplateDocument(document)
-      if (!result.valid) {
-        const error = new Error('Template validation failed.')
-        error.issues = result.issues
-        throw error
-      }
-      return request(`/templates/${encodeURIComponent(result.document.id)}`, {
+      if (!result.valid || !result.document)
+        throw new TemplateValidationError('Template validation failed.', result.issues)
+      const saved = await request(`/templates/${encodeURIComponent(result.document.id)}`, {
         method: 'PUT',
         body: JSON.stringify(result.document),
       })
+      return normalizeRepositoryDocument(saved)
     },
-    async delete(id) {
+    async delete(id: string) {
       await request(`/templates/${encodeURIComponent(id)}`, { method: 'DELETE' })
       return true
     },

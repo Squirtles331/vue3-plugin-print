@@ -4,6 +4,7 @@ import PdButton from '../../ui/primitives/PdButton.vue'
 import PdIcon from '../../ui/primitives/PdIcon.vue'
 import PdInput from '../../ui/primitives/PdInput.vue'
 import { useEditorDocumentStore } from '../stores/documentStore'
+import type { LeftPanelName } from '../stores/shellStore'
 import { useEditorShellStore } from '../stores/shellStore'
 import InsertAssetsPanel from './InsertAssetsPanel.vue'
 
@@ -12,7 +13,7 @@ const shellStore = useEditorShellStore()
 const documentStore = useEditorDocumentStore()
 const { activeLeftPanel, leftDockCollapsed, leftPanelWidth } = storeToRefs(shellStore)
 const { palette, pages, layers, variables } = storeToRefs(documentStore)
-const leftDockRef = ref(null)
+const leftDockRef = ref<HTMLElement | null>(null)
 const searchQuery = shallowRef('')
 const panelItems = [
   { key: 'pages', label: '页面', title: '管理模板页面', icon: Document },
@@ -21,7 +22,7 @@ const panelItems = [
   { key: 'data', label: '数据', title: '查看可绑定的字段路径', icon: DataLine },
 ]
 const panelTitle = computed(() => {
-  const map = {
+  const map: Record<LeftPanelName, string> = {
     pages: '页面管理',
     insert: '插入元素',
     layers: '图层结构',
@@ -30,7 +31,7 @@ const panelTitle = computed(() => {
   return map[activeLeftPanel.value] || '左侧面板'
 })
 const panelDescription = computed(() => {
-  const map = {
+  const map: Record<LeftPanelName, string> = {
     pages: '切换页面、重命名、复制或删除。',
     insert: '拖入元素后继续排版和绑定。',
     layers: '查看层级、状态和排序入口。',
@@ -45,7 +46,7 @@ const panelCounts = computed(() => ({
   data: variables.value.length,
 }))
 const searchPlaceholder = computed(() => {
-  const map = {
+  const map: Record<LeftPanelName, string> = {
     pages: '搜索页面',
     insert: '搜索元素',
     layers: '搜索图层',
@@ -54,7 +55,7 @@ const searchPlaceholder = computed(() => {
   return map[activeLeftPanel.value] || '搜索'
 })
 const panelCountLabel = computed(() => `${panelCounts.value[activeLeftPanel.value] || 0} 项`)
-function onPointerMove(event) {
+function onPointerMove(event: PointerEvent): void {
   const dockElement = leftDockRef.value
   if (!dockElement) {
     return
@@ -66,7 +67,7 @@ function stopResize() {
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', stopResize)
 }
-function startResize(event) {
+function startResize(event: PointerEvent): void {
   event.preventDefault()
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', stopResize)

@@ -1,17 +1,12 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
 import PdIcon from '../../ui/primitives/PdIcon.vue'
 
-defineProps({
-  modelValue: {
-    type: String,
-    required: true,
-  },
-  tabs: {
-    type: Array,
-    default: () => [],
-  },
+interface SidebarTab { key: string, label: string, icon: Component }
+withDefaults(defineProps<{ modelValue: string, tabs?: SidebarTab[] }>(), {
+  tabs: () => [],
 })
-defineEmits(['update:modelValue'])
+defineEmits<{ 'update:modelValue': [key: string] }>()
 </script>
 
 <template>

@@ -26,14 +26,14 @@ const props = defineProps({
     default: 'json',
   },
 })
-const emit = defineEmits(['update:modelValue', 'update:visible', 'save', 'cancel'])
-const editorHost = ref(null)
+const emit = defineEmits<{ 'update:modelValue': [value: string], 'update:visible': [visible: boolean], save: [], cancel: [] }>()
+const editorHost = ref<HTMLDivElement | null>(null)
 const languageLabel = computed(() => (props.language === 'javascript' ? 'JAVASCRIPT' : 'JSON'))
-let editorView = null
+let editorView: EditorView | null = null
 function languageExtension() {
   return props.language === 'javascript' ? javascript() : json()
 }
-function buildEditorState(doc = '') {
+function buildEditorState(doc = ''): EditorState {
   return EditorState.create({
     doc,
     extensions: [
@@ -49,7 +49,7 @@ function buildEditorState(doc = '') {
     ],
   })
 }
-async function ensureEditor() {
+async function ensureEditor(): Promise<void> {
   if (!props.visible) {
     return
   }
@@ -66,7 +66,7 @@ async function ensureEditor() {
   }
   syncEditorContent(props.modelValue)
 }
-function syncEditorContent(value) {
+function syncEditorContent(value: string): void {
   if (!editorView) {
     return
   }
@@ -82,7 +82,7 @@ function syncEditorContent(value) {
     },
   })
 }
-function recreateEditor() {
+function recreateEditor(): void {
   if (editorView) {
     editorView.destroy()
     editorView = null
@@ -91,7 +91,7 @@ function recreateEditor() {
     ensureEditor()
   }
 }
-function onDialogVisibleChange(value) {
+function onDialogVisibleChange(value: boolean): void {
   if (!value) {
     emit('cancel')
     return

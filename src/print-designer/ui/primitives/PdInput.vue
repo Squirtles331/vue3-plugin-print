@@ -15,7 +15,14 @@ const props = defineProps({
   'spellcheck': { type: [Boolean, String], default: undefined },
   'aria-label': { type: String, default: undefined },
 })
-const emit = defineEmits(['update:modelValue', 'input', 'change', 'clear', 'click', 'blur'])
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  input: [value: string]
+  change: [value: string]
+  clear: []
+  click: [event: MouseEvent]
+  blur: [event: FocusEvent]
+}>()
 const attrs = useAttrs()
 const isTextarea = computed(() => props.type === 'textarea')
 const inputClass = computed(() => [
@@ -27,12 +34,19 @@ const inputClass = computed(() => [
     'pd-input--clearable': props.clearable,
   },
 ])
-function emitValue(event, eventName) {
-  const value = event.target.value
+const spellcheckValue = computed<boolean | 'true' | 'false' | undefined>(() => typeof props.spellcheck === 'boolean' ? props.spellcheck : props.spellcheck === 'true' || props.spellcheck === 'false' ? props.spellcheck : undefined)
+function emitValue(event: Event, eventName: 'input' | 'change'): void {
+  const target = event.target
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement))
+    return
+  const value = target.value
   emit('update:modelValue', value)
-  emit(eventName, value)
+  if (eventName === 'input')
+    emit('input', value)
+  else
+    emit('change', value)
 }
-function clearValue() {
+function clearValue(): void {
   emit('update:modelValue', '')
   emit('input', '')
   emit('change', '')
@@ -55,7 +69,7 @@ function clearValue() {
       :disabled="disabled"
       :placeholder="placeholder"
       :maxlength="maxlength"
-      :spellcheck="spellcheck"
+      :spellcheck="spellcheckValue"
       :aria-label="props['aria-label']"
       @input="emitValue($event, 'input')"
       @change="emitValue($event, 'change')"
@@ -71,7 +85,7 @@ function clearValue() {
       :disabled="disabled"
       :placeholder="placeholder"
       :maxlength="maxlength"
-      :spellcheck="spellcheck"
+      :spellcheck="spellcheckValue"
       :aria-label="props['aria-label']"
       @input="emitValue($event, 'input')"
       @change="emitValue($event, 'change')"

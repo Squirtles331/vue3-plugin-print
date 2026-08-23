@@ -1,4 +1,13 @@
-export const PAPER_SIZE_PRESETS = [
+export interface PaperSizePreset {
+  key: string
+  label: string
+  widthMm: number
+  heightMm: number
+  group?: string
+  continuous?: boolean
+  recommended?: boolean
+}
+export const PAPER_SIZE_PRESETS: Array<{ group: string, options: PaperSizePreset[] }> = [
   {
     group: '常用',
     options: [
@@ -47,13 +56,13 @@ export const PAPER_SIZE_PRESETS = [
   },
 ]
 export const CUSTOM_PAPER_SIZE_KEY = 'CUSTOM'
-export const PAPER_SIZE_MAP = Object.fromEntries(PAPER_SIZE_PRESETS.flatMap(group => group.options.map(option => [
+export const PAPER_SIZE_MAP: Record<string, PaperSizePreset> = Object.fromEntries(PAPER_SIZE_PRESETS.flatMap(group => group.options.map(option => [
   option.key,
   {
     ...option,
     group: group.group,
   },
 ])))
-export function getPaperPreset(key) {
+export function getPaperPreset(key: string): PaperSizePreset | null {
   return PAPER_SIZE_MAP[key] || null
 }

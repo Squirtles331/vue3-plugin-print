@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TemplateElement } from '../../types.js'
+import type { ElementProperties, ElementStyle, TemplateElement, UnknownRecord } from '../../types.js'
 import { FONT_FAMILY_OPTIONS } from '../../core/textFormatting.js'
 import { createUpdateObjectPropsCommand } from '../../editor/commands/documentCommands.js'
 import { executeEditorCommand } from '../../editor/commands/executeCommand.js'
@@ -13,7 +13,7 @@ import { resolveDataPath } from '../../runtime/dataResolver.js'
 import { bindingLabel, textStyle } from './elementPreview.js'
 
 const props = defineProps<{ object: TemplateElement }>()
-const emit = defineEmits(['start-object-drag'])
+const emit = defineEmits<{ 'start-object-drag': [event: PointerEvent] }>()
 const documentStore = useEditorDocumentStore()
 const historyStore = useEditorHistoryStore()
 const previewStore = useEditorPreviewStore()
@@ -22,13 +22,13 @@ const viewportStore = useEditorViewportStore()
 const { runtimeData } = storeToRefs(previewStore)
 const { selectedIds } = storeToRefs(selectionStore)
 const { zoom } = storeToRefs(viewportStore)
-const rootRef = ref(null)
-const editorRef = ref(null)
-const toolbarRef = ref(null)
+const rootRef = ref<HTMLDivElement | null>(null)
+const editorRef = ref<HTMLTextAreaElement | null>(null)
+const toolbarRef = ref<HTMLElement | null>(null)
 const isInlineEditing = ref(false)
 const editingValue = ref('')
-const toolbarPosition = ref({ visible: false, left: 0, top: 0, placement: 'above' })
-let resizeObserver = null
+const toolbarPosition = ref<{ visible: boolean, left: number, top: number, placement: 'above' | 'below' }>({ visible: false, left: 0, top: 0, placement: 'above' })
+let resizeObserver: ResizeObserver | null = null
 const canEditText = computed(() => selectedIds.value.length === 1 && selectedIds.value[0] === props.object.id && !props.object.locked)
 const showQuickToolbar = computed(() => canEditText.value && !isInlineEditing.value)
 const binding = computed(() => bindingLabel(props.object))
@@ -48,20 +48,20 @@ const quickToolbarStyle = computed(() => ({
   left: `${toolbarPosition.value.left}px`,
   top: `${toolbarPosition.value.top}px`,
 }))
-const horizontalAlignButtons = [
+const horizontalAlignButtons: Array<{ label: string, value: 'left' | 'center' | 'right', ariaLabel: string }> = [
   { label: '左', value: 'left', ariaLabel: '左对齐' },
   { label: '中', value: 'center', ariaLabel: '水平居中' },
   { label: '右', value: 'right', ariaLabel: '右对齐' },
 ]
-const verticalAlignButtons = [
+const verticalAlignButtons: Array<{ label: string, value: 'top' | 'middle' | 'bottom', ariaLabel: string }> = [
   { label: '上', value: 'top', ariaLabel: '顶端对齐' },
   { label: '中', value: 'middle', ariaLabel: '垂直居中' },
   { label: '下', value: 'bottom', ariaLabel: '底端对齐' },
 ]
-function normalizeBinding(variable) {
+function normalizeBinding(variable: unknown): string {
   return String(variable || '').trim().replace(/^@/, '')
 }
-function resolvePreviewValue(object, data) {
+function resolvePreviewValue(object: TemplateElement, data: UnknownRecord): string {
   const variable = normalizeBinding(object?.variable)
   if (variable) {
     const result = resolveDataPath(data, variable)
@@ -77,16 +77,16 @@ function resolvePreviewValue(object, data) {
   const content = object?.content
   return content != null && String(content).trim() !== '' ? String(content) : '输入文本'
 }
-function clampFontSize(value) {
+function clampFontSize(value: unknown): number {
   const parsed = Number(value)
   return Math.min(240, Math.max(1, Number.isFinite(parsed) ? Math.round(parsed) : 14))
 }
-function emitDrag(event) {
+function emitDrag(event: PointerEvent): void {
   if (canEditText.value) {
     emit('start-object-drag', event)
   }
 }
-async function startInlineEdit() {
+async function startInlineEdit(): Promise<void> {
   if (!canEditText.value)
     return
   editingValue.value = String(props.object?.content || '')
@@ -95,7 +95,7 @@ async function startInlineEdit() {
   editorRef.value?.focus?.()
   editorRef.value?.select?.()
 }
-function commitInlineEdit() {
+function commitInlineEdit(): void {
   if (!isInlineEditing.value)
     return
   const nextValue = editingValue.value
@@ -110,13 +110,13 @@ function commitInlineEdit() {
   command.label = '编辑文本内容'
   executeEditorCommand(historyStore, command)
 }
-function cancelInlineEdit() {
+function cancelInlineEdit(): void {
   if (!isInlineEditing.value)
     return
   isInlineEditing.value = false
   editingValue.value = ''
 }
-function handleEditorKeydown(event) {
+function handleEditorKeydown(event: KeyboardEvent): void {
   event.stopPropagation()
   if (event.key === 'Escape') {
     event.preventDefault()
@@ -127,7 +127,7 @@ function handleEditorKeydown(event) {
     commitInlineEdit()
   }
 }
-function updateTextFormat(stylePatch = {}, propsPatch = {}) {
+function updateTextFormat(stylePatch: ElementStyle = {}, propsPatch: ElementProperties = {}): void {
   if (!canEditText.value)
     return
   const command = createUpdateTextFormattingCommand(documentStore, props.object.id, stylePatch, propsPatch)
@@ -135,19 +135,19 @@ function updateTextFormat(stylePatch = {}, propsPatch = {}) {
     executeEditorCommand(historyStore, command)
   }
 }
-function setFontFamily(value) {
+function setFontFamily(value: string): void {
   updateTextFormat({ fontFamily: value })
 }
-function commitFontSize(value) {
+function commitFontSize(value: unknown): void {
   updateTextFormat({ fontSize: clampFontSize(value) })
 }
-function changeFontSize(delta) {
+function changeFontSize(delta: number): void {
   commitFontSize(fontSizeValue.value + delta)
 }
-function setTextAlign(value) {
+function setTextAlign(value: 'left' | 'center' | 'right'): void {
   updateTextFormat({ textAlign: value })
 }
-function setVerticalAlign(value) {
+function setVerticalAlign(value: 'top' | 'middle' | 'bottom'): void {
   updateTextFormat({ verticalAlign: value })
 }
 function toggleBold() {
@@ -162,7 +162,7 @@ function toggleUnderline() {
 function toggleWritingMode() {
   updateTextFormat({}, { writingMode: isVertical.value ? 'horizontal-tb' : 'vertical-rl' })
 }
-async function updateToolbarPosition() {
+async function updateToolbarPosition(): Promise<void> {
   if (!showQuickToolbar.value || !rootRef.value) {
     toolbarPosition.value = { ...toolbarPosition.value, visible: false }
     return
@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
       class="pd-text-element__editor"
       :value="editingValue"
       aria-label="编辑文本"
-      @input="editingValue = ($event.target as HTMLInputElement).value"
+      @input="editingValue = ($event.target as HTMLTextAreaElement).value"
       @pointerdown.stop
       @keydown="handleEditorKeydown"
       @blur="commitInlineEdit"

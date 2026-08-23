@@ -1,25 +1,26 @@
 <script setup lang="ts">
+import type { EditorPageState } from '../../types.js'
 import { Bottom, CopyDocument, Delete, Plus, Top } from '../../ui/icons.js'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdConfirm from '../../ui/primitives/PdConfirm.vue'
 import PdIcon from '../../ui/primitives/PdIcon.vue'
 import PdInput from '../../ui/primitives/PdInput.vue'
 
-const props = defineProps({
-  pages: {
-    type: Array,
-    default: () => [],
-  },
-  searchQuery: {
-    type: String,
-    default: '',
-  },
-  showActions: {
-    type: Boolean,
-    default: false,
-  },
+const props = withDefaults(defineProps<{ pages?: EditorPageState[], searchQuery?: string, showActions?: boolean }>(), {
+  pages: () => [],
+  searchQuery: '',
+  showActions: false,
 })
-const emit = defineEmits(['select', 'create', 'duplicate', 'remove', 'rename', 'move'])
+const pages = computed(() => props.pages ?? [])
+type PageMoveDirection = 'up' | 'down'
+const emit = defineEmits<{
+  select: [page: EditorPageState]
+  create: []
+  duplicate: [page: EditorPageState]
+  remove: [page: EditorPageState]
+  rename: [payload: { page: EditorPageState, title: string }]
+  move: [payload: { page: EditorPageState, direction: PageMoveDirection }]
+}>()
 const filteredPages = computed(() => {
   const query = String(props.searchQuery || '').trim().toLowerCase()
   if (!query) {
@@ -30,14 +31,14 @@ const filteredPages = computed(() => {
     return haystack.includes(query)
   })
 })
-function pageIndex(pageId) {
+function pageIndex(pageId: string): number {
   const index = props.pages.findIndex(page => page.id === pageId)
   return index >= 0 ? index + 1 : 0
 }
-function onRename(page, value) {
+function onRename(page: EditorPageState, value: string): void {
   emit('rename', { page, title: value })
 }
-function onMove(page, direction) {
+function onMove(page: EditorPageState, direction: PageMoveDirection): void {
   emit('move', { page, direction })
 }
 </script>

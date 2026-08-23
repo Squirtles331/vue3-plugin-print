@@ -4,9 +4,11 @@ const PANEL_MIN_X = 26
 const PANEL_MIN_Y = 26
 const RIGHT_PANEL_MIN_WIDTH = 500
 const TOP_PANEL_KEYS = ['template', 'pages', 'view', 'properties'] as const
-type PanelName = typeof TOP_PANEL_KEYS[number]
-interface PanelBounds { width: number, height: number }
-interface PanelState { key: PanelName, title: string, visible: boolean, x: number, y: number, width: number, height: number, defaultWidth: number, defaultHeight: number, zIndex: number }
+export type PanelName = typeof TOP_PANEL_KEYS[number]
+export type LeftPanelName = 'pages' | 'insert' | 'layers' | 'data'
+export type RightPanelName = 'properties' | 'page' | 'view' | 'layers' | 'bindings' | 'history'
+export interface PanelBounds { width: number, height: number }
+export interface PanelState { key: PanelName, title: string, visible: boolean, x: number, y: number, width: number, height: number, defaultWidth: number, defaultHeight: number, zIndex: number }
 type PanelInput = Omit<PanelState, 'visible' | 'defaultWidth' | 'defaultHeight'>
 function createPanelState({ key, title, x, y, width, height, zIndex }: PanelInput): PanelState {
   return {
@@ -93,8 +95,8 @@ export const useEditorShellStore = defineStore('printDesignerShell', () => {
   const activeFloatingPanel = shallowRef('')
   const leftDockCollapsed = shallowRef(false)
   const rightDockCollapsed = shallowRef(false)
-  const activeLeftPanel = shallowRef('pages')
-  const activeRightPanel = shallowRef('properties')
+  const activeLeftPanel = shallowRef<LeftPanelName>('pages')
+  const activeRightPanel = shallowRef<RightPanelName>('properties')
   const leftPanelWidth = shallowRef(360)
   const rightPanelWidth = shallowRef(500)
   function nextZIndex() {
@@ -251,22 +253,22 @@ export const useEditorShellStore = defineStore('printDesignerShell', () => {
   function toggleRightDock() {
     rightDockCollapsed.value = !rightDockCollapsed.value
   }
-  function openLeftDock(panelName: string) {
+  function openLeftDock(panelName: LeftPanelName) {
     activeLeftPanel.value = panelName
     leftDockCollapsed.value = false
   }
-  function toggleLeftDockPanel(panelName: string) {
+  function toggleLeftDockPanel(panelName: LeftPanelName) {
     if (activeLeftPanel.value === panelName && !leftDockCollapsed.value) {
       leftDockCollapsed.value = true
       return
     }
     openLeftDock(panelName)
   }
-  function openRightDock(panelName: string) {
+  function openRightDock(panelName: RightPanelName) {
     activeRightPanel.value = panelName
     rightDockCollapsed.value = false
   }
-  function toggleRightDockPanel(panelName: string) {
+  function toggleRightDockPanel(panelName: RightPanelName) {
     if (activeRightPanel.value === panelName && !rightDockCollapsed.value) {
       rightDockCollapsed.value = true
       return

@@ -20,6 +20,6 @@ export const ELEMENT_PROPERTY_MATRIX = Object.freeze({
   table: Object.freeze(['columns', 'formatters', 'header', 'footer', 'metrics', 'pagination', 'editorHints', 'transform']),
   multiLabel: Object.freeze(['grid', 'dataPath', 'fieldMapping', 'cellPadding']),
 })
-export function isEditorOnlyProperty(path) {
+export function isEditorOnlyProperty(path: unknown): boolean {
   return ['cornerMarks', 'headerLine', 'footerLine', 'editorHints'].some(part => String(path).includes(part))
 }

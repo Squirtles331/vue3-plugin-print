@@ -22,7 +22,7 @@ const buttonClass = computed(() => [
     'pd-button--loading': props.loading,
   },
 ])
-const nativeButtonType = computed(() => ['button', 'reset', 'submit'].includes(props.nativeType) ? props.nativeType : 'button')
+const nativeButtonType = computed<'button' | 'reset' | 'submit'>(() => props.nativeType === 'reset' || props.nativeType === 'submit' ? props.nativeType : 'button')
 </script>
 
 <template>

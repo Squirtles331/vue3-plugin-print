@@ -119,16 +119,22 @@ function normalizeTableProps(sourceProps: unknown): ElementProperties {
   const sampleData = Array.isArray(props.sampleData) ? props.sampleData : null
   const footerData = Array.isArray(props.footerData) ? props.footerData : null
   const normalizedColumns = columns ? columns.map(normalizeColumn) : []
-  return {
-    ...props,
-    ...(columns ? { columns: normalizedColumns } : {}),
-    ...(sampleData ? { sampleData: normalizedColumns.length ? normalizeTableRows(sampleData, normalizedColumns) : sampleData } : {}),
-    ...(footerData ? { footerData: normalizedColumns.length ? normalizeTableRows(footerData, normalizedColumns) : footerData } : {}),
-    ...(props.rowHeights != null ? { rowHeights: normalizeTableRowHeights(props.rowHeights) } : {}),
-    dataVariable: optionalText(props.dataVariable),
-    footerDataVariable: optionalText(props.footerDataVariable),
-    transform: object(props.transform),
-  } as ElementProperties
+  const result: ElementProperties = {}
+  Object.entries(props).forEach(([key, value]) => {
+    result[key] = clone(value)
+  })
+  if (columns)
+    result.columns = normalizedColumns
+  if (sampleData)
+    result.sampleData = normalizedColumns.length ? normalizeTableRows(sampleData, normalizedColumns) : sampleData
+  if (footerData)
+    result.footerData = normalizedColumns.length ? normalizeTableRows(footerData, normalizedColumns) : footerData
+  if (props.rowHeights != null)
+    result.rowHeights = normalizeTableRowHeights(props.rowHeights)
+  result.dataVariable = optionalText(props.dataVariable)
+  result.footerDataVariable = optionalText(props.footerDataVariable)
+  result.transform = object(props.transform)
+  return result
 }
 function normalizeTableEditorHints(source: UnknownRecord): { omitRows: boolean, rowCount: number } {
   const hints = object(source.editorHints)

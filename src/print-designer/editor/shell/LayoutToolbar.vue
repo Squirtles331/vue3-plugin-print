@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { executeEditorCommand } from '../commands/executeCommand.js'
+import type { Alignment, Axis, LayerAction } from '../commands/layoutCommands.js'
 import { createAlignmentPatches, createDistributionPatches, createDuplicateCommand, createDuplicateObjects, createOrderIds, createOrderTransactionCommand, createPatchTransactionCommand, getEditableSelection } from '../commands/layoutCommands.js'
 import { useEditorDocumentStore } from '../stores/documentStore.js'
 import { useEditorHistoryStore } from '../stores/historyStore.js'
+import type { EditorCommand } from '../stores/historyStore.js'
 import { useEditorSelectionStore } from '../stores/selectionStore.js'
 import { useEditorViewportStore } from '../stores/viewportStore.js'
 
@@ -27,7 +29,7 @@ const alignActions = [
   { key: 'middle', short: '中线', label: '垂直居中对齐' },
   { key: 'bottom', short: '下齐', label: '底端对齐' },
 ]
-function run(command) {
+function run(command: EditorCommand | null): void {
   if (command) {
     executeEditorCommand(historyStore, command)
   }
@@ -40,15 +42,15 @@ function duplicate() {
     selectionStore.select(copies.map(object => object.id))
   }
 }
-function align(action) {
+function align(action: Alignment): void {
   const patches = createAlignmentPatches(selectedObjects.value, action, page.value, { allowOverflow: allowOverflowDrag.value })
   run(createPatchTransactionCommand(documentStore, `Align ${action}`, patches))
 }
-function distribute(axis) {
+function distribute(axis: Axis): void {
   const patches = createDistributionPatches(selectedObjects.value, axis, page.value, { allowOverflow: allowOverflowDrag.value })
   run(createPatchTransactionCommand(documentStore, `Distribute ${axis}`, patches))
 }
-function order(action) {
+function order(action: Extract<LayerAction, 'bringToFront' | 'sendToBack'> | 'front' | 'back'): void {
   const pageId = currentPage.value?.id
   if (!pageId) {
     return

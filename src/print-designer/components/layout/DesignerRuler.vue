@@ -1,55 +1,38 @@
 <script setup lang="ts">
-const props = defineProps({
-  orientation: {
-    type: String,
-    default: 'horizontal',
-  },
-  axisLengthPx: {
-    type: Number,
-    default: 0,
-  },
-  thicknessPx: {
-    type: Number,
-    default: 26,
-  },
-  originPx: {
-    type: Number,
-    default: 0,
-  },
-  pixelsPerUnit: {
-    type: Number,
-    default: 1,
-  },
-  visibleStartUnit: {
-    type: Number,
-    default: 0,
-  },
-  visibleEndUnit: {
-    type: Number,
-    default: 0,
-  },
-  pageStartUnit: {
-    type: Number,
-    default: 0,
-  },
-  pageEndUnit: {
-    type: Number,
-    default: 0,
-  },
+const props = withDefaults(defineProps<{
+  orientation?: 'horizontal' | 'vertical'
+  axisLengthPx?: number
+  thicknessPx?: number
+  originPx?: number
+  pixelsPerUnit?: number
+  visibleStartUnit?: number
+  visibleEndUnit?: number
+  pageStartUnit?: number
+  pageEndUnit?: number
+}>(), {
+  orientation: 'horizontal',
+  axisLengthPx: 0,
+  thicknessPx: 26,
+  originPx: 0,
+  pixelsPerUnit: 1,
+  visibleStartUnit: 0,
+  visibleEndUnit: 0,
+  pageStartUnit: 0,
+  pageEndUnit: 0,
 })
-defineEmits(['guide-start'])
-const canvasRef = ref(null)
-let resizeObserver = null
-function clamp(value, min, max) {
+defineEmits<{ 'guide-start': [event: PointerEvent] }>()
+const canvasRef = ref<HTMLCanvasElement | null>(null)
+let resizeObserver: ResizeObserver | null = null
+function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
-function pickMajorStep(pixelsPerUnit) {
+function pickMajorStep(pixelsPerUnit: number): number {
   const targetVisualGap = 56
   const unitGap = targetVisualGap / Math.max(pixelsPerUnit, 0.0001)
   const steps = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500]
-  return steps.find(step => step >= unitGap) || steps[steps.length - 1]
+  return steps.find(step => step >= unitGap) ?? 500
 }
-function draw() {
+function draw(): void {
   const canvas = canvasRef.value
   if (!canvas) {
     return
@@ -137,14 +120,15 @@ function draw() {
   }
   ctx.stroke()
 }
-function observeCanvas() {
-  if (resizeObserver || !canvasRef.value?.parentElement) {
+function observeCanvas(): void {
+  const parent = canvasRef.value?.parentElement
+  if (resizeObserver || !parent) {
     return
   }
   resizeObserver = new ResizeObserver(() => {
     draw()
   })
-  resizeObserver.observe(canvasRef.value.parentElement)
+  resizeObserver.observe(parent)
 }
 onMounted(() => {
   observeCanvas()

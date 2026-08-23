@@ -20,7 +20,7 @@ function onBackdropClick() {
     closeDialog()
   }
 }
-function onKeyDown(event) {
+function onKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Escape' && props.modelValue) {
     closeDialog()
   }

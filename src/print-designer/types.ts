@@ -36,7 +36,7 @@ export interface ElementProperties extends UnknownRecord {
   placeholder?: string
   primaryPath?: string
   rowHeight?: number
-  rowHeights?: UnknownRecord
+  rowHeights?: TableRowHeights
   rows?: number
   sampleData?: unknown[]
   secondaryPath?: string
@@ -259,6 +259,39 @@ export interface RuntimeDataDraftRepository {
   get: (templateId: string) => Promise<UnknownRecord | null>
   save: (templateId: string, runtimeData: UnknownRecord) => Promise<UnknownRecord>
   delete: (templateId: string) => Promise<boolean>
+}
+export type ElementPresetBlueprint = Omit<TemplateElement, 'id' | 'pageId' | 'zIndex'>
+export interface ElementPreset {
+  id: string
+  name: string
+  type: PrintElementType
+  createdAt: string
+  updatedAt: string
+  blueprint: ElementPresetBlueprint
+}
+export interface ElementPresetRepository {
+  create: (input: { name: string, element: TemplateElement }) => Promise<ElementPreset>
+  list: () => Promise<ElementPreset[]>
+  get: (id: string) => Promise<ElementPreset | null>
+  rename: (id: string, name: string) => Promise<ElementPreset>
+  delete: (id: string) => Promise<boolean>
+}
+export interface StarterTemplateThumbnailBlock {
+  x: number
+  y: number
+  w: number
+  h: number
+  tone?: 'strong' | 'accent' | 'soft' | 'outline'
+}
+export interface StarterTemplateCatalogItem {
+  id: string
+  category: string
+  categoryLabel: string
+  name: string
+  description: string
+  thumbnail: {
+    blocks: StarterTemplateThumbnailBlock[]
+  }
 }
 export interface PrintPolicy {
   allowIncomplete?: boolean

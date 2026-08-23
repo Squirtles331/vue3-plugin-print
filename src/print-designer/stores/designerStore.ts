@@ -5,15 +5,18 @@
  */
 import { cloneDeep, createId } from '../core/clone'
 import { DEFAULT_CANVAS_SIZE, HistoryAction, Unit } from '../core/constants'
+import type { TemplateElement, UnknownRecord } from '../types.js'
 
-function createEmptyPage() {
+interface DesignerPage { id: string, elements: TemplateElement[] }
+interface DesignerGuide { id: string, axis: 'x' | 'y', position: number }
+function createEmptyPage(): DesignerPage {
   return { id: createId('page'), elements: [] }
 }
 export const useDesignerStore = defineStore('printDesigner', () => {
   // ============ state ============
-  const pages = ref([createEmptyPage()])
+  const pages = ref<DesignerPage[]>([createEmptyPage()])
   const currentPageIndex = ref(0)
-  const selectedElementIds = ref([])
+  const selectedElementIds = ref<string[]>([])
   const canvasSize = ref({ ...DEFAULT_CANVAS_SIZE })
   const zoom = ref(1)
   const unit = ref(Unit.PX)
@@ -34,16 +37,16 @@ export const useDesignerStore = defineStore('printDesigner', () => {
     density: 3,
   })
   // 辅助线：{ id, axis: 'x'|'y', position }
-  const guides = ref([])
+  const guides = ref<DesignerGuide[]>([])
   // 剪贴板
-  const clipboard = ref([])
+  const clipboard = ref<TemplateElement[]>([])
   // 表格单元格选择态：{ tableId, cells: [{row, col}] }
-  const tableSelection = ref(null)
+  const tableSelection = ref<UnknownRecord | null>(null)
   // 历史快照栈
-  const historyPast = ref([])
-  const historyFuture = ref([])
-  const historyPastActionKeys = ref([])
-  const historyFutureActionKeys = ref([])
+  const historyPast = ref<DesignerPage[][]>([])
+  const historyFuture = ref<DesignerPage[][]>([])
+  const historyPastActionKeys = ref<string[]>([])
+  const historyFutureActionKeys = ref<string[]>([])
   const HISTORY_LIMIT = 50
   // ============ getters ============
   const currentPage = computed(() => pages.value[currentPageIndex.value] || null)
@@ -56,7 +59,7 @@ export const useDesignerStore = defineStore('printDesigner', () => {
   const canUndo = computed(() => historyPast.value.length > 0)
   const canRedo = computed(() => historyFuture.value.length > 0)
   // ============ helpers ============
-  function findElement(id) {
+  function findElement(id: string): TemplateElement | null {
     for (const page of pages.value) {
       const el = page.elements.find(e => e.id === id)
       if (el)
@@ -69,7 +72,7 @@ export const useDesignerStore = defineStore('printDesigner', () => {
   }
   // ============ history actions ============
   // 每次可撤销操作前调用：快照当前 pages 压入 past，清空 future
-  function pushHistory(actionKey = HistoryAction.OTHER) {
+  function pushHistory(actionKey: string = HistoryAction.OTHER): void {
     historyPast.value.push(cloneDeep(pages.value))
     historyPastActionKeys.value.push(actionKey)
     if (historyPast.value.length > HISTORY_LIMIT) {
@@ -79,7 +82,7 @@ export const useDesignerStore = defineStore('printDesigner', () => {
     historyFuture.value = []
     historyFutureActionKeys.value = []
   }
-  function restoreSnapshot(snapshot) {
+  function restoreSnapshot(snapshot: DesignerPage[]): void {
     pages.value = cloneDeep(snapshot)
     // 校验当前页索引与选中项有效性
     if (currentPageIndex.value >= pages.value.length) {
@@ -93,8 +96,10 @@ export const useDesignerStore = defineStore('printDesigner', () => {
       return
     const snapshot = historyPast.value.pop()
     const key = historyPastActionKeys.value.pop()
+    if (!snapshot)
+      return
     historyFuture.value.push(cloneDeep(pages.value))
-    historyFutureActionKeys.value.push(key)
+    historyFutureActionKeys.value.push(key ?? HistoryAction.OTHER)
     restoreSnapshot(snapshot)
   }
   function redo() {
@@ -102,8 +107,10 @@ export const useDesignerStore = defineStore('printDesigner', () => {
       return
     const snapshot = historyFuture.value.pop()
     const key = historyFutureActionKeys.value.pop()
+    if (!snapshot)
+      return
     historyPast.value.push(cloneDeep(pages.value))
-    historyPastActionKeys.value.push(key)
+    historyPastActionKeys.value.push(key ?? HistoryAction.OTHER)
     restoreSnapshot(snapshot)
   }
   // PLACEHOLDER_ACTIONS

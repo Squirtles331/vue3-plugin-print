@@ -3,7 +3,7 @@ import { createViewStateModel } from '../documentModel.js'
 const MIN_ZOOM = 0.2
 const MAX_ZOOM = 4
 const ZOOM_STEP = 0.1
-type GuideOrientation = 'horizontal' | 'vertical'
+export type GuideOrientation = 'horizontal' | 'vertical'
 interface ZoomAnchor { mode: 'center' | 'pointer', clientX: number, clientY: number, token: number }
 type ZoomAnchorInput = Partial<Omit<ZoomAnchor, 'token'>>
 interface GuideRef { orientation: GuideOrientation, position: number }

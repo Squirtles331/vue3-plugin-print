@@ -5,8 +5,17 @@ import PdButton from '../ui/primitives/PdButton.vue'
 import PdDialog from '../ui/primitives/PdDialog.vue'
 import PdInput from '../ui/primitives/PdInput.vue'
 
-const props = defineProps({ visible: { type: Boolean, default: false }, templates: { type: Array, default: () => [] }, loading: { type: Boolean, default: false } })
-const emit = defineEmits(['update:visible', 'refresh', 'select', 'remove', 'clear'])
+interface TemplateSummary {
+  id: string
+  name: string
+  updatedAt: string
+}
+
+const props = withDefaults(defineProps<{ visible?: boolean, templates?: TemplateSummary[], loading?: boolean }>(), { visible: false, templates: () => [], loading: false })
+const visible = computed(() => props.visible ?? false)
+const templates = computed(() => props.templates ?? [])
+const loading = computed(() => props.loading ?? false)
+const emit = defineEmits<{ 'update:visible': [visible: boolean], refresh: [], select: [id: string], remove: [id: string], clear: [] }>()
 const searchQuery = shallowRef('')
 const filteredTemplates = computed(() => {
   const query = String(searchQuery.value || '').trim().toLowerCase()
@@ -27,7 +36,7 @@ const summaryText = computed(() => {
   return `共 ${props.templates.length} 个模板`
 })
 const emptyText = computed(() => props.templates.length ? '没有匹配的模板，清空搜索后可查看全部。' : '本地模板库还是空的，先新建或导入一个模板。')
-async function confirmRemove(template) {
+async function confirmRemove(template: TemplateSummary): Promise<void> {
   try {
     await PdMessageBox.confirm(`Delete “${template.name}” from this browser? This cannot be undone.`, 'Delete saved template', { type: 'warning' })
   }
@@ -36,7 +45,7 @@ async function confirmRemove(template) {
   }
   emit('remove', template.id)
 }
-async function confirmClear() {
+async function confirmClear(): Promise<void> {
   try {
     await PdMessageBox.confirm('Remove every saved template from this browser? This cannot be undone.', 'Clear local template library', { type: 'warning' })
   }
@@ -45,7 +54,7 @@ async function confirmClear() {
   }
   emit('clear')
 }
-function formatUpdatedAt(value) {
+function formatUpdatedAt(value: string): string {
   if (!value) {
     return '未保存到本地'
   }

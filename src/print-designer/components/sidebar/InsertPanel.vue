@@ -1,18 +1,18 @@
 <script setup lang="ts">
+import type { PaletteItem } from '../../mock/palette.js'
+import type { PrintElementType } from '../../types.js'
 import PdIcon from '../../ui/primitives/PdIcon.vue'
 
-const props = defineProps({
-  palette: {
-    type: Array,
-    default: () => [],
-  },
-  searchQuery: {
-    type: String,
-    default: '',
-  },
+const props = withDefaults(defineProps<{ palette?: PaletteItem[], searchQuery?: string }>(), {
+  palette: () => [],
+  searchQuery: '',
 })
-defineEmits(['insert', 'palette-dragstart', 'palette-dragend'])
-const GROUP_DEFINITIONS = [
+defineEmits<{
+  insert: [item: PaletteItem]
+  'palette-dragstart': [payload: [PaletteItem, DragEvent]]
+  'palette-dragend': [event: DragEvent]
+}>()
+const GROUP_DEFINITIONS: Array<{ label: string, types: PrintElementType[] }> = [
   {
     label: '常用',
     types: ['text', 'image', 'table', 'barcode', 'qrcode'],
@@ -36,7 +36,7 @@ const groupedPalette = computed(() => {
     label: group.label,
     items: group.types
       .map(type => props.palette.find(item => item.type === type))
-      .filter(Boolean),
+      .filter((item): item is PaletteItem => item !== undefined),
   })).filter(group => group.items.length > 0)
 })
 const filteredGroups = computed(() => {

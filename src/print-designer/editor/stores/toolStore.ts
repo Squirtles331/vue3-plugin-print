@@ -1,9 +1,9 @@
 export const useEditorToolStore = defineStore('printDesignerTool', () => {
-  const activeTool = ref('select')
-  const previousTool = ref(null)
+  const activeTool = ref<string>('select')
+  const previousTool = ref<string | null>(null)
   const pointerMode = ref('default')
   const dragState = ref(null)
-  function setActiveTool(tool) {
+  function setActiveTool(tool: string): void {
     previousTool.value = activeTool.value
     activeTool.value = tool
   }

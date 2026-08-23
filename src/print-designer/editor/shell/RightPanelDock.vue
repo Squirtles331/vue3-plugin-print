@@ -10,6 +10,7 @@ import PageSettingsPanel from '../panels/PageSettingsPanel.vue'
 import ViewSettingsPanel from '../panels/ViewSettingsPanel.vue'
 import { useEditorDocumentStore } from '../stores/documentStore'
 import { useEditorSelectionStore } from '../stores/selectionStore'
+import type { RightPanelName } from '../stores/shellStore'
 import { useEditorShellStore } from '../stores/shellStore'
 
 const emit = defineEmits(['bind'])
@@ -19,7 +20,7 @@ const selectionStore = useEditorSelectionStore()
 const { activeRightPanel, rightDockCollapsed, rightPanelWidth } = storeToRefs(shellStore)
 const { layers, variables } = storeToRefs(documentStore)
 const { selectedIds } = storeToRefs(selectionStore)
-const rightDockRef = ref(null)
+const rightDockRef = ref<HTMLElement | null>(null)
 const panels = [
   { key: 'properties', label: '属性', icon: Setting },
   { key: 'page', label: '页面', icon: Setting },
@@ -29,7 +30,7 @@ const panels = [
   { key: 'history', label: '历史', icon: Clock },
 ]
 const panelTitle = computed(() => {
-  const map = {
+  const map: Record<RightPanelName, string> = {
     properties: '元素属性',
     page: '页面设置',
     view: '视图设置',
@@ -40,7 +41,7 @@ const panelTitle = computed(() => {
   return map[activeRightPanel.value] || '右侧面板'
 })
 const panelDescription = computed(() => {
-  const map = {
+  const map: Record<RightPanelName, string> = {
     properties: !selectedIds.value.length
       ? '选中画布元素后，可在这里修改位置、样式和绑定。'
       : selectedIds.value.length === 1
@@ -54,12 +55,12 @@ const panelDescription = computed(() => {
   }
   return map[activeRightPanel.value] || ''
 })
-const panelBadges = computed(() => ({
+const panelBadges = computed<Partial<Record<RightPanelName, number>>>(() => ({
   properties: selectedIds.value.length,
   layers: layers.value.length,
   bindings: variables.value.length,
 }))
-function onPointerMove(event) {
+function onPointerMove(event: PointerEvent): void {
   const dockElement = rightDockRef.value
   if (!dockElement) {
     return
@@ -71,7 +72,7 @@ function stopResize() {
   window.removeEventListener('pointermove', onPointerMove)
   window.removeEventListener('pointerup', stopResize)
 }
-function startResize(event) {
+function startResize(event: PointerEvent): void {
   event.preventDefault()
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', stopResize)

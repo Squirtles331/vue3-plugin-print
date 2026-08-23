@@ -4,11 +4,11 @@ import { createElement, isElementType } from '../../core/elementFactory.js'
 
 type ObjectMap = Record<string, TemplateElement>
 type ObjectPatch = Partial<TemplateElement>
-interface ObjectPatchEntry { id: string, patch: ObjectPatch }
+export interface ObjectPatchEntry { id: string, patch: ObjectPatch }
 interface PageBounds { widthMm?: number, heightMm?: number }
-type Alignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
-type Axis = 'horizontal' | 'vertical'
-type LayerAction = 'bringForward' | 'sendBackward' | 'bringToFront' | 'sendToBack'
+export type Alignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
+export type Axis = 'horizontal' | 'vertical'
+export type LayerAction = 'bringForward' | 'sendBackward' | 'bringToFront' | 'sendToBack'
 interface LayoutStore {
   objectsById: ObjectMap
   pageObjectMap: Record<string, string[]>

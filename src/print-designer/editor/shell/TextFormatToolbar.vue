@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { FONT_FAMILY_OPTIONS, FONT_SIZE_OPTIONS, LINE_HEIGHT_OPTIONS, TEXT_PRESET_OPTIONS } from '../../core/textFormatting'
+import type { ElementStyle } from '../../types.js'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdOption from '../../ui/primitives/PdOption.vue'
 import PdSelect from '../../ui/primitives/PdSelect.vue'
@@ -7,6 +8,7 @@ import { executeEditorCommand } from '../commands/executeCommand'
 import { createApplyTextPresetCommand, createUpdateTextFormattingCommand } from '../commands/textCommands'
 import { useEditorDocumentStore } from '../stores/documentStore'
 import { useEditorHistoryStore } from '../stores/historyStore'
+import type { EditorCommand } from '../stores/historyStore'
 import { useEditorSelectionStore } from '../stores/selectionStore'
 
 const TYPOGRAPHY_TYPES = new Set(['text', 'pageNumber', 'barcode', 'table', 'multiLabel'])
@@ -19,7 +21,8 @@ const selectedTypographyObject = computed(() => {
   if (selectedCount.value !== 1) {
     return null
   }
-  const object = objectsById.value[selectedIds.value[0]]
+  const objectId = selectedIds.value[0]
+  const object = objectId ? objectsById.value[objectId] : undefined
   return TYPOGRAPHY_TYPES.has(object?.type) ? object : null
 })
 const toolbarDisabled = computed(() => !selectedTypographyObject.value)
@@ -44,25 +47,26 @@ const verticalAlignButtons = [
   { label: '中', value: 'middle' },
   { label: '下', value: 'bottom' },
 ]
-function runTextCommand(command) {
+function runTextCommand(command: EditorCommand | null): void {
   if (!command) {
     return
   }
   executeEditorCommand(historyStore, command)
 }
-function applyPreset(preset) {
-  if (!presetEnabled.value || !preset) {
+function applyPreset(preset: unknown): void {
+  const object = selectedTypographyObject.value
+  if (!presetEnabled.value || !preset || !object) {
     return
   }
-  runTextCommand(createApplyTextPresetCommand(documentStore, selectedTypographyObject.value.id, preset))
+  runTextCommand(createApplyTextPresetCommand(documentStore, object.id, preset))
 }
-function setStyleValue(key, value) {
+function setStyleValue(key: string, value: unknown): void {
   if (!selectedTypographyObject.value) {
     return
   }
-  runTextCommand(createUpdateTextFormattingCommand(documentStore, selectedTypographyObject.value.id, {
-    [key]: value,
-  }))
+  const patch: ElementStyle = {}
+  patch[key] = value
+  runTextCommand(createUpdateTextFormattingCommand(documentStore, selectedTypographyObject.value.id, patch))
 }
 function toggleFontWeight() {
   setStyleValue('fontWeight', isBold.value ? 'normal' : 'bold')

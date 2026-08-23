@@ -51,7 +51,7 @@ export function formatTableValue(value: unknown, formatter: UnknownRecord | unde
     return `${symbol}${numeric.toFixed(decimals)}`
   }
   if (formatter.type === 'date') {
-    const date = new Date(value)
+    const date = typeof value === 'number' ? new Date(value) : new Date(String(value))
     return Number.isNaN(date.valueOf()) ? String(value) : date.toISOString().slice(0, 10)
   }
   return String(value)

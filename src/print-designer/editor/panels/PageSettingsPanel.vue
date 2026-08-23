@@ -37,10 +37,10 @@ const pageSummary = computed(() => ({
   shortLabel: paperSizeLabel.value,
   detail: `${pageWidthMm.value} x ${pageHeightMm.value} mm`,
 }))
-function onWidthChange(value) {
+function onWidthChange(value: unknown): void {
   documentStore.setPageDimensions(value, pageHeightMm.value)
 }
-function onHeightChange(value) {
+function onHeightChange(value: unknown): void {
   documentStore.setPageDimensions(pageWidthMm.value, value)
 }
 </script>

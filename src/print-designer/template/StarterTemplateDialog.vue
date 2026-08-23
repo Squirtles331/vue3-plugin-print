@@ -1,16 +1,20 @@
 <script setup lang="ts">
+import type { CSSProperties } from 'vue'
+import type { StarterTemplateCatalogItem, StarterTemplateThumbnailBlock } from '../types.js'
 import { Search } from '../ui/icons.js'
 import PdButton from '../ui/primitives/PdButton.vue'
 import PdDialog from '../ui/primitives/PdDialog.vue'
 import PdInput from '../ui/primitives/PdInput.vue'
 
-const props = defineProps({ visible: { type: Boolean, default: false }, templates: { type: Array, default: () => [] } })
-const emit = defineEmits(['update:visible', 'create'])
+const props = withDefaults(defineProps<{ visible?: boolean, templates?: StarterTemplateCatalogItem[] }>(), { visible: false, templates: () => [] })
+const visible = computed(() => props.visible ?? false)
+const templates = computed(() => props.templates ?? [])
+const emit = defineEmits<{ 'update:visible': [visible: boolean], create: [id: string] }>()
 const selectedCategory = ref('')
 const selectedId = ref('')
 const searchQuery = shallowRef('')
 const categories = computed(() => {
-  const categoryMap = new Map()
+  const categoryMap = new Map<string, { id: string, label: string, count: number }>()
   props.templates.forEach((template) => {
     const current = categoryMap.get(template.category) || { id: template.category, label: template.categoryLabel, count: 0 }
     categoryMap.set(template.category, { ...current, count: current.count + 1 })
@@ -31,7 +35,7 @@ watch(filteredTemplates, (templates) => {
     selectedId.value = templates[0]?.id || ''
   }
 }, { immediate: true })
-function blockStyle(block) {
+function blockStyle(block: StarterTemplateThumbnailBlock): CSSProperties {
   return { left: `${block.x}%`, top: `${block.y}%`, width: `${block.w}%`, height: `${block.h}%` }
 }
 </script>

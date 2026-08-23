@@ -172,28 +172,32 @@ function isLastVisibleColumn(row: TableRow | null | undefined, column: TableColu
 }
 function cellStyle(column: TableColumn, row: TableRow | null, section: DisplaySection = 'body'): CSSProperties {
   const style = props.object.style || {}
-  const textAlign = column.align || stringValue(section === 'header' ? style.headerTextAlign : section === 'footer' ? style.footerTextAlign : style.textAlign, 'left')
+  const overrides = tableCellStyle(rawCell(row, column))
+  const configuredAlign = overrides.textAlign ?? column.align ?? (section === 'header' ? style.headerTextAlign : section === 'footer' ? style.footerTextAlign : style.textAlign)
+  const textAlign: CSSProperties['textAlign'] = configuredAlign === 'center' || configuredAlign === 'right' ? configuredAlign : 'left'
   const fontSize = Number(section === 'header' ? style.headerFontSize : section === 'footer' ? style.footerFontSize : style.fontSize) || 10
   const sectionBackground = section === 'header' ? stringValue(style.headerBackgroundColor, '#edf3ff') : section === 'footer' ? stringValue(style.footerBackgroundColor, '#f8fafc') : undefined
   const sectionColor = section === 'header' ? stringValue(style.headerColor, stringValue(style.color, '#172033')) : section === 'footer' ? stringValue(style.footerColor, stringValue(style.color, '#172033')) : stringValue(style.color, '#172033')
+  const overrideFontWeight = overrides.fontWeight
+  const overrideFontStyle = overrides.fontStyle
+  const overrideDecoration = overrides.textDecoration
   return {
     position: 'relative',
     padding: 'var(--pd-table-cell-y) var(--pd-table-cell-x)',
     border: 'var(--pd-table-border)',
-    backgroundColor: sectionBackground,
-    color: sectionColor,
+    backgroundColor: typeof overrides.backgroundColor === 'string' ? overrides.backgroundColor : sectionBackground,
+    color: typeof overrides.color === 'string' ? overrides.color : sectionColor,
     textAlign,
-    verticalAlign: style.verticalAlign || 'top',
-    fontSize: `${Math.max(9, fontSize)}px`,
-    fontWeight: section === 'header' ? '700' : section === 'footer' ? '600' : style.fontWeight || 'normal',
-    fontStyle: stringValue(style.fontStyle, 'normal') as CSSProperties['fontStyle'],
-    textDecoration: style.textDecoration || 'none',
+    verticalAlign: overrides.verticalAlign === 'middle' || overrides.verticalAlign === 'bottom' ? overrides.verticalAlign : 'top',
+    fontSize: typeof overrides.fontSize === 'string' || typeof overrides.fontSize === 'number' ? overrides.fontSize : `${Math.max(9, fontSize)}px`,
+    fontWeight: overrideFontWeight === 'normal' || overrideFontWeight === 'bold' || typeof overrideFontWeight === 'number' ? overrideFontWeight : section === 'header' ? '700' : section === 'footer' ? '600' : style.fontWeight || 'normal',
+    fontStyle: overrideFontStyle === 'italic' || overrideFontStyle === 'oblique' ? overrideFontStyle : stringValue(style.fontStyle, 'normal') === 'italic' ? 'italic' : 'normal',
+    textDecoration: overrideDecoration === 'underline' || overrideDecoration === 'line-through' || overrideDecoration === 'overline' ? overrideDecoration : style.textDecoration || 'none',
     lineHeight: style.lineHeight || 1.35,
     letterSpacing: `${Number(style.letterSpacing) || 0}px`,
     whiteSpace: 'pre-wrap',
     overflowWrap: 'anywhere',
     wordBreak: 'break-word',
-    ...tableCellStyle(rawCell(row, column)),
   }
 }
 function rowStyle(section: DisplaySection, rowIndex: number): CSSProperties {

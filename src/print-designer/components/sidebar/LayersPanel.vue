@@ -1,28 +1,28 @@
 <script setup lang="ts">
+import type { TemplateElement } from '../../types.js'
 import { Bottom, CopyDocument, Delete, Hide, Lock, Top, Unlock, View } from '../../ui/icons.js'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdConfirm from '../../ui/primitives/PdConfirm.vue'
 import PdIcon from '../../ui/primitives/PdIcon.vue'
 
-const props = defineProps({
-  layers: {
-    type: Array,
-    default: () => [],
-  },
-  selectedIds: {
-    type: Array,
-    default: () => [],
-  },
-  searchQuery: {
-    type: String,
-    default: '',
-  },
-  showActions: {
-    type: Boolean,
-    default: false,
-  },
+type Layer = Pick<TemplateElement, 'id' | 'name' | 'type' | 'locked' | 'visible' | 'printable' | 'zIndex'>
+type LayerMoveAction = 'bringForward' | 'sendBackward' | 'bringToFront' | 'sendToBack'
+const props = withDefaults(defineProps<{ layers?: Layer[], selectedIds?: string[], searchQuery?: string, showActions?: boolean }>(), {
+  layers: () => [],
+  selectedIds: () => [],
+  searchQuery: '',
+  showActions: false,
 })
-const emit = defineEmits(['select', 'toggle-visible', 'toggle-lock', 'move', 'duplicate', 'remove'])
+const layers = computed(() => props.layers ?? [])
+const selectedIds = computed(() => props.selectedIds ?? [])
+const emit = defineEmits<{
+  select: [id: string]
+  'toggle-visible': [layer: Layer]
+  'toggle-lock': [layer: Layer]
+  move: [payload: { layer: Layer, action: LayerMoveAction }]
+  duplicate: [layer: Layer]
+  remove: [layer: Layer]
+}>()
 const normalizedQuery = computed(() => String(props.searchQuery || '').trim().toLowerCase())
 const filteredLayers = computed(() => {
   const query = normalizedQuery.value
@@ -38,10 +38,10 @@ const visibleCount = computed(() => props.layers.filter(layer => layer.visible !
 const lockedCount = computed(() => props.layers.filter(layer => layer.locked).length)
 const emptyTitle = computed(() => (props.layers.length ? '没有匹配的图层' : '当前页面还没有元素'))
 const emptyDescription = computed(() => props.layers.length ? '清空搜索条件后可查看全部图层。' : '从左侧插入元素后，这里会显示结构、状态和排序入口。')
-function isSelected(layerId) {
+function isSelected(layerId: string): boolean {
   return props.selectedIds.includes(layerId)
 }
-function layerRank(layerId) {
+function layerRank(layerId: string): number {
   const index = props.layers.findIndex(layer => layer.id === layerId)
   return index >= 0 ? props.layers.length - index : 0
 }

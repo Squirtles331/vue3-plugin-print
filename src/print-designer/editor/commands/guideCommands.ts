@@ -1,4 +1,8 @@
-export function createAddGuideCommand(viewportStore, orientation, position) {
+import type { EditorCommand } from '../stores/historyStore.js'
+import type { GuideOrientation, useEditorViewportStore } from '../stores/viewportStore.js'
+
+type ViewportStore = ReturnType<typeof useEditorViewportStore>
+export function createAddGuideCommand(viewportStore: ViewportStore, orientation: GuideOrientation, position: number): EditorCommand {
   return {
     id: `guide-${orientation}-${position}`,
     label: `${orientation === 'vertical' ? 'Add vertical' : 'Add horizontal'} guide`,
@@ -10,7 +14,7 @@ export function createAddGuideCommand(viewportStore, orientation, position) {
     },
   }
 }
-export function createMoveGuideCommand(viewportStore, orientation, fromPosition, toPosition) {
+export function createMoveGuideCommand(viewportStore: ViewportStore, orientation: GuideOrientation, fromPosition: number, toPosition: number): EditorCommand | null {
   if (+fromPosition.toFixed(2) === +toPosition.toFixed(2)) {
     return null
   }
@@ -25,7 +29,7 @@ export function createMoveGuideCommand(viewportStore, orientation, fromPosition,
     },
   }
 }
-export function createRemoveGuideCommand(viewportStore, orientation, position) {
+export function createRemoveGuideCommand(viewportStore: ViewportStore, orientation: GuideOrientation, position: number): EditorCommand {
   return {
     id: `remove-guide-${orientation}-${position}`,
     label: `${orientation === 'vertical' ? 'Remove vertical' : 'Remove horizontal'} guide`,

@@ -31,17 +31,20 @@ export function digitUppercase(value: unknown): string {
   let amount = Math.abs(numberValue(value))
   let result = ''
   for (let index = 0; index < fraction.length; index += 1) {
-    result += (digit[Math.floor(amount * 10 * 10 ** index) % 10] + fraction[index]).replace(/零./, '')
+    const digitText = digit[Math.floor(amount * 10 * 10 ** index) % 10] ?? ''
+    result += `${digitText}${fraction[index] ?? ''}`.replace(/零./, '')
   }
   result = result || '整'
   amount = Math.floor(amount)
-  for (let unitIndex = 0; unitIndex < unit[0].length && amount > 0; unitIndex += 1) {
+  const sectionUnits = unit[0] ?? []
+  const positionUnits = unit[1] ?? []
+  for (let unitIndex = 0; unitIndex < sectionUnits.length && amount > 0; unitIndex += 1) {
     let part = ''
-    for (let digitIndex = 0; digitIndex < unit[1].length && amount > 0; digitIndex += 1) {
-      part = digit[amount % 10] + unit[1][digitIndex] + part
+    for (let digitIndex = 0; digitIndex < positionUnits.length && amount > 0; digitIndex += 1) {
+      part = `${digit[amount % 10] ?? ''}${positionUnits[digitIndex] ?? ''}${part}`
       amount = Math.floor(amount / 10)
     }
-    result = part.replace(/(零.)*零$/, '').replace(/^$/, '零') + unit[0][unitIndex] + result
+    result = `${part.replace(/(零.)*零$/, '').replace(/^$/, '零')}${sectionUnits[unitIndex] ?? ''}${result}`
   }
   return result.replace(/(零.)*零元/, '元').replace(/(零.)+/g, '零').replace(/^整$/, '零元整')
 }

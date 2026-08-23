@@ -1,17 +1,23 @@
+import { isElementType } from '../../core/elementFactory.js'
+import type { UnknownRecord } from '../../types.js'
+import { isRecord } from '../../types.js'
+import type { PaletteDragItem } from '../stores/dragStore.js'
+
 const PALETTE_DRAG_MIME = 'application/x-print-designer-palette-item'
-function normalizePayload(payload, fallbackType = '', fallbackLabel = '') {
-  const type = payload?.type || fallbackType
-  if (!type) {
+function normalizePayload(payload: unknown, fallbackType: unknown = '', fallbackLabel = ''): PaletteDragItem | null {
+  const source: UnknownRecord = isRecord(payload) ? payload : {}
+  const candidateType = source.type || fallbackType
+  if (!isElementType(candidateType)) {
     return null
   }
   return {
     source: 'palette',
-    type,
-    label: payload?.label || fallbackLabel || type,
+    type: candidateType,
+    label: typeof source.label === 'string' && source.label ? source.label : fallbackLabel || candidateType,
   }
 }
-export function writePaletteDragPayload(event, item) {
-  const dataTransfer = event?.dataTransfer
+export function writePaletteDragPayload(event: DragEvent, item: unknown): PaletteDragItem | null {
+  const dataTransfer = event.dataTransfer
   const payload = normalizePayload(item)
   if (!dataTransfer || !payload) {
     return null

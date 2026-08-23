@@ -1,20 +1,24 @@
 import { getTextPresetDefinition } from '../../core/textFormatting'
+import type { ElementProperties, ElementStyle } from '../../types.js'
+import type { useEditorDocumentStore } from '../stores/documentStore.js'
+import type { EditorCommand } from '../stores/historyStore.js'
 
+type DocumentStore = ReturnType<typeof useEditorDocumentStore>
 const TYPOGRAPHY_TYPES = new Set(['text', 'pageNumber', 'barcode', 'table', 'multiLabel'])
-function cloneTextStyle(style = {}) {
+function cloneTextStyle(style: ElementStyle = {}): ElementStyle {
   return {
     ...style,
   }
 }
-function cloneTextProps(props = {}) {
+function cloneTextProps(props: ElementProperties = {}): ElementProperties {
   return {
     ...props,
   }
 }
-function createTextCommandLabel(prefix, objectId) {
+function createTextCommandLabel(prefix: string, objectId: string): string {
   return `${prefix} ${objectId}`
 }
-export function createUpdateTextFormattingCommand(documentStore, objectId, nextStylePatch = {}, nextPropsPatch = {}) {
+export function createUpdateTextFormattingCommand(documentStore: DocumentStore, objectId: string, nextStylePatch: ElementStyle = {}, nextPropsPatch: ElementProperties = {}): EditorCommand | null {
   const currentObject = documentStore.objectsById[objectId]
   if (!currentObject || !TYPOGRAPHY_TYPES.has(currentObject.type)) {
     return null
@@ -46,7 +50,7 @@ export function createUpdateTextFormattingCommand(documentStore, objectId, nextS
     },
   }
 }
-export function createApplyTextPresetCommand(documentStore, objectId, preset) {
+export function createApplyTextPresetCommand(documentStore: DocumentStore, objectId: string, preset: unknown): EditorCommand | null {
   const currentObject = documentStore.objectsById[objectId]
   const presetDefinition = getTextPresetDefinition(preset)
   if (!currentObject || currentObject.type !== 'text' || !presetDefinition) {

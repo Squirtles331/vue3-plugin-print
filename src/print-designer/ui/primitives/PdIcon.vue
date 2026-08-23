@@ -6,7 +6,10 @@ const props = defineProps({
   size: { type: [Number, String], default: 16 },
   title: { type: String, default: '' },
 })
-const paths = computed(() => ICON_PATHS[props.name] || ICON_PATHS.Document)
+function isIconName(name: string): name is keyof typeof ICON_PATHS {
+  return Object.hasOwn(ICON_PATHS, name)
+}
+const paths = computed(() => isIconName(props.name) ? ICON_PATHS[props.name] : ICON_PATHS.Document)
 const sizeValue = computed(() => (typeof props.size === 'number' ? `${props.size}px` : props.size))
 </script>
 

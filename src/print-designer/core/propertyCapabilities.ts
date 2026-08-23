@@ -150,8 +150,11 @@ export const ELEMENT_PROPERTY_CAPABILITIES: Readonly<Record<PrintElementType, El
 function readFieldValue(element: TemplateElement, field: ElementPropertyField): unknown {
   if (field.source === 'root')
     return element[field.key]
-  const container = element[field.source]
-  return isRecord(container) ? container[field.key] : undefined
+  if (field.source === 'style')
+    return element.style[field.key]
+  if (field.source === 'props')
+    return element.props[field.key]
+  return field.key === 'omitRows' ? element.editorHints?.omitRows : field.key === 'rowCount' ? element.editorHints?.rowCount : undefined
 }
 function isValidBindingPath(value: string): boolean {
   return !value || /^@?[A-Z_$][\w$]*(?:\.(?:[A-Z_$][\w$]*|\d+)|\[(?:\d+|"[^"]+"|'[^']+')\])*$/i.test(value)

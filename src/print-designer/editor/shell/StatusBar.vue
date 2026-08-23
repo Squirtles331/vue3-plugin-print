@@ -9,7 +9,7 @@ const viewportStore = useEditorViewportStore()
 const { currentPageNumber, dirty, saveStatus, totalPages, unit, currentPaperLabel } = storeToRefs(documentStore)
 const { selectedCount } = storeToRefs(selectionStore)
 const { zoom, snapEnabled, coordinateReadout } = storeToRefs(viewportStore)
-function formatCoordinate(value) {
+function formatCoordinate(value: number | null): string {
   return Number.isFinite(value) ? `${value.toFixed(2)} mm` : '--'
 }
 const zoomLabel = computed(() => `${Math.round(zoom.value * 100)}%`)

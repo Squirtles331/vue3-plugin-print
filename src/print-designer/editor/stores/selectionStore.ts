@@ -46,10 +46,10 @@ export const useEditorSelectionStore = defineStore('printDesignerSelection', () 
   }
   function setTableSelection(tableId: string, cells: readonly TableSelectionInputCell[] = [], section: SelectionSection = 'body') {
     const normalizedCells = cells
-      .map(cell => ({
+      .map<SelectedTableCell>(cell => ({
         rowIndex: Math.max(0, Math.floor(Number(cell?.rowIndex) || 0)),
         colField: String(cell?.colField || ''),
-        section: cell?.section === 'footer' ? 'footer' : section === 'footer' ? 'footer' : 'body',
+        section: cell?.section === 'footer' || section === 'footer' ? 'footer' : 'body',
       }))
       .filter(cell => cell.colField)
     tableSelection.value = normalizedCells.length

@@ -1,6 +1,10 @@
 import { cloneDeep } from '../../core/clone.js'
+import type { TemplateElement, TemplateGroup } from '../../types.js'
+import type { ObjectPatch, useEditorDocumentStore } from '../stores/documentStore.js'
+import type { EditorCommand } from '../stores/historyStore.js'
 
-export function createAddObjectCommand(documentStore, object) {
+type DocumentStore = ReturnType<typeof useEditorDocumentStore>
+export function createAddObjectCommand(documentStore: DocumentStore, object: TemplateElement): EditorCommand {
   return {
     id: `add-object-${object.id}`,
     label: `Add object ${object.name || object.id}`,
@@ -12,14 +16,14 @@ export function createAddObjectCommand(documentStore, object) {
     },
   }
 }
-export function createRemoveObjectsCommand(documentStore, objectIds = []) {
+export function createRemoveObjectsCommand(documentStore: DocumentStore, objectIds: readonly string[] = []): EditorCommand | null {
   const removableIds = [...new Set(objectIds)].filter(id => documentStore.objectsById[id] && !documentStore.objectsById[id].locked)
   if (!removableIds.length) {
     return null
   }
-  const previousObjects = cloneDeep(removableIds.map(id => documentStore.objectsById[id]))
-  const previousOrders = new Map()
-  const previousGroups = new Map()
+  const previousObjects = cloneDeep(removableIds.map(id => documentStore.objectsById[id]).filter((object): object is TemplateElement => object !== undefined))
+  const previousOrders = new Map<string, string[]>()
+  const previousGroups = new Map<string, TemplateGroup[]>()
   removableIds.forEach((id) => {
     const object = documentStore.objectsById[id]
     const pageId = object?.pageId || documentStore.currentPage?.id || 'page-1'
@@ -46,7 +50,10 @@ export function createRemoveObjectsCommand(documentStore, objectIds = []) {
     },
   }
 }
-export function createUpdateObjectPropsCommand(documentStore, objectId, patch) {
+export interface UpdateObjectPropsCommand extends EditorCommand {
+  setPatch: (patch: ObjectPatch) => void
+}
+export function createUpdateObjectPropsCommand(documentStore: DocumentStore, objectId: string, patch: ObjectPatch): UpdateObjectPropsCommand | null {
   const currentObject = documentStore.objectsById[objectId]
   if (!currentObject) {
     return null
@@ -65,12 +72,12 @@ export function createUpdateObjectPropsCommand(documentStore, objectId, patch) {
       }
       return documentStore.updateObjectProps(objectId, cloneDeep(previous))
     },
-    setPatch(patch) {
-      nextPatch = cloneDeep(patch)
+    setPatch(next: ObjectPatch) {
+      nextPatch = cloneDeep(next)
     },
   }
 }
-export function createMoveObjectCommand(documentStore, objectId, previousPatch, nextPatch) {
+export function createMoveObjectCommand(documentStore: DocumentStore, objectId: string, previousPatch: ObjectPatch, nextPatch: ObjectPatch): EditorCommand {
   return {
     id: `move-object-${objectId}`,
     label: `Move object ${objectId}`,
@@ -82,7 +89,7 @@ export function createMoveObjectCommand(documentStore, objectId, previousPatch, 
     },
   }
 }
-export function createTransformObjectCommand(documentStore, objectId, previousPatch, nextPatch, label = 'Transform') {
+export function createTransformObjectCommand(documentStore: DocumentStore, objectId: string, previousPatch: ObjectPatch, nextPatch: ObjectPatch, label = 'Transform'): EditorCommand {
   return {
     id: `transform-object-${objectId}`,
     label: `${label} object ${objectId}`,

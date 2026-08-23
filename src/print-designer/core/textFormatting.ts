@@ -16,6 +16,7 @@ export const FONT_FAMILY_OPTIONS = [
 ]
 export const FONT_SIZE_OPTIONS = [10, 11, 12, 14, 16, 18, 20, 24, 28, 32]
 export const LINE_HEIGHT_OPTIONS = [1, 1.2, 1.4, 1.6, 1.8, 2]
+export type TextPreset = 'title' | 'body' | 'label' | 'labelValue' | 'amount' | 'note'
 export const TEXT_PRESET_DEFINITIONS = {
   title: {
     style: {
@@ -125,7 +126,9 @@ export const TEXT_PRESET_DEFINITIONS = {
       writingMode: 'horizontal-tb',
     },
   },
-}
-export function getTextPresetDefinition(preset) {
-  return TEXT_PRESET_DEFINITIONS[preset] || null
+} as const
+export function getTextPresetDefinition(preset: unknown): typeof TEXT_PRESET_DEFINITIONS[TextPreset] | null {
+  return typeof preset === 'string' && Object.hasOwn(TEXT_PRESET_DEFINITIONS, preset)
+    ? TEXT_PRESET_DEFINITIONS[preset as TextPreset]
+    : null
 }

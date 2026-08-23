@@ -7,7 +7,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'change'])
 const selectClass = computed(() => ['pd-select', `pd-select--${props.size}`])
-function updateValue(event) {
+function updateValue(event: Event): void {
+  if (!(event.target instanceof HTMLSelectElement))
+    return
   const value = event.target.value
   emit('update:modelValue', value)
   emit('change', value)

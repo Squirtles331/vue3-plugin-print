@@ -15,7 +15,7 @@ import PdTabs from './primitives/PdTabs.vue'
 
 export { PdMessage, PdMessageBox } from './feedback.js'
 export * from './icons.js'
-const PRINT_DESIGNER_COMPONENTS = [
+const PRINT_DESIGNER_COMPONENTS: ReadonlyArray<readonly [string, Component]> = [
   ['PdButton', PdButton],
   ['PdConfirm', PdConfirm],
   ['PdDialog', PdDialog],
@@ -31,11 +31,12 @@ const PRINT_DESIGNER_COMPONENTS = [
   ['PdTabPane', PdTabPane],
   ['PdTabs', PdTabs],
 ]
-export function registerPrintDesignerUi(app) {
+export function registerPrintDesignerUi(app: App): void {
   for (const [name, component] of PRINT_DESIGNER_COMPONENTS) {
-    if (app._context.components[name]) {
+    if (app.component(name)) {
       continue
     }
     app.component(name, component)
   }
 }
+import type { App, Component } from 'vue'

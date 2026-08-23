@@ -1,4 +1,6 @@
 import { createPreviewStateModel } from '../documentModel.js'
+import type { UnknownRecord } from '../../types.js'
+import { isRecord } from '../../types.js'
 
 export const useEditorPreviewStore = defineStore('printDesignerPreview', () => {
   const variables = ref({})
@@ -6,7 +8,7 @@ export const useEditorPreviewStore = defineStore('printDesignerPreview', () => {
   const computedState = ref({})
   const pagination = ref({})
   const renderCache = ref({})
-  const runtimeData = ref({})
+  const runtimeData = ref<UnknownRecord>({})
   const previewStateModel = computed(() => createPreviewStateModel({
     variables: variables.value,
     sampleData: sampleData.value,
@@ -21,8 +23,8 @@ export const useEditorPreviewStore = defineStore('printDesignerPreview', () => {
     pagination,
     renderCache,
     runtimeData,
-    setRuntimeData(value) {
-      runtimeData.value = value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {}
+    setRuntimeData(value: unknown) {
+      runtimeData.value = isRecord(value) ? { ...value } : {}
     },
     previewStateModel,
   }

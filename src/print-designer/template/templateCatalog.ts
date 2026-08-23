@@ -1,22 +1,37 @@
 import { createElement } from '../core/elementFactory.js'
+import type { ElementOverrides } from '../core/elementRegistry.js'
+import type { StarterTemplateCatalogItem, TemplateDocument, TemplateElement } from '../types.js'
 import { createBlankTemplateDocument } from './templateDocument.js'
 
-function pageId() {
+interface CatalogPaper {
+  preset: string
+  widthMm: number
+  heightMm: number
+}
+interface CatalogDocumentOptions {
+  name: string
+  paper: CatalogPaper
+  elements?: (pageId: string) => TemplateElement[]
+}
+interface StarterDefinition extends StarterTemplateCatalogItem {
+  create: () => TemplateDocument
+}
+function pageId(): string {
   return `page-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
-function textElement(page, overrides) {
+function textElement(page: string, overrides: ElementOverrides): TemplateElement {
   return createElement('text', { pageId: page, ...overrides })
 }
-function tableElement(page, overrides) {
+function tableElement(page: string, overrides: ElementOverrides): TemplateElement {
   return createElement('table', { pageId: page, ...overrides })
 }
-function barcodeElement(page, overrides) {
+function barcodeElement(page: string, overrides: ElementOverrides): TemplateElement {
   return createElement('barcode', { pageId: page, ...overrides })
 }
-function multiLabelElement(page, overrides) {
+function multiLabelElement(page: string, overrides: ElementOverrides): TemplateElement {
   return createElement('multiLabel', { pageId: page, ...overrides })
 }
-function createCatalogDocument({ name, paper, elements = [] }) {
+function createCatalogDocument({ name, paper, elements = () => [] }: CatalogDocumentOptions): TemplateDocument {
   const id = pageId()
   return createBlankTemplateDocument({
     meta: { name, unit: 'mm' },
@@ -24,7 +39,7 @@ function createCatalogDocument({ name, paper, elements = [] }) {
     pages: [{ id, title: 'Page 1', elements: elements(id) }],
   })
 }
-const STARTER_DEFINITIONS = [
+const STARTER_DEFINITIONS: StarterDefinition[] = [
   {
     id: 'order-summary',
     category: 'sales',
@@ -94,11 +109,11 @@ const STARTER_DEFINITIONS = [
     create: () => createCatalogDocument({ name: '自定义空白页', paper: { preset: 'A4', widthMm: 210, heightMm: 297 } }),
   },
 ]
-export const STARTER_TEMPLATE_CATALOG = Object.freeze(STARTER_DEFINITIONS.map(({ create, ...definition }) => Object.freeze(definition)))
-export function listStarterTemplates(category = '') {
+export const STARTER_TEMPLATE_CATALOG: readonly Readonly<StarterTemplateCatalogItem>[] = Object.freeze(STARTER_DEFINITIONS.map(({ create: _create, ...definition }) => Object.freeze(definition)))
+export function listStarterTemplates(category = ''): StarterTemplateCatalogItem[] {
   return STARTER_TEMPLATE_CATALOG.filter(template => !category || template.category === category).map(template => ({ ...template, thumbnail: { ...template.thumbnail, blocks: template.thumbnail.blocks.map(block => ({ ...block })) } }))
 }
-export function instantiateStarterTemplate(id) {
+export function instantiateStarterTemplate(id: string): TemplateDocument {
   const definition = STARTER_DEFINITIONS.find(template => template.id === id)
   if (!definition) {
     throw new Error('Starter template was not found.')

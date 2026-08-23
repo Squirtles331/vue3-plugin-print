@@ -12,7 +12,7 @@ const DEFAULT_PAPER_PRESET = getPaperPreset(DEFAULT_PAPER_KEY)
 type Layer = Pick<TemplateElement, 'id' | 'name' | 'type' | 'locked' | 'visible' | 'printable' | 'zIndex'>
 type PageObjectMap = Record<string, string[]>
 type ObjectMap = Record<string, TemplateElement>
-type ObjectPatch = Partial<TemplateElement>
+export type ObjectPatch = Partial<TemplateElement>
 interface ObjectPatchEntry { id: string, patch: ObjectPatch }
 type ReorderAction = 'bringForward' | 'sendBackward' | 'bringToFront' | 'sendToBack'
 type MarginPatch = Partial<{ top: unknown, right: unknown, bottom: unknown, left: unknown }>

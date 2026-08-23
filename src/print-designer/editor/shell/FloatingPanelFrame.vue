@@ -40,7 +40,7 @@ const panelStyle = computed(() => ({
   transform: `translate3d(${props.x}px, ${props.y}px, 0)`,
   zIndex: props.zIndex,
 }))
-function onHeaderPointerDown(event) {
+function onHeaderPointerDown(event: PointerEvent): void {
   emit('focus', props.panelId)
   emit('drag-start', {
     panelId: props.panelId,

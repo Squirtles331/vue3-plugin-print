@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { DEFAULT_CUSTOM_TABLE_INSERT_ROW_COUNT, DEFAULT_TABLE_INSERT_COLUMN_COUNT, DEFAULT_TABLE_INSERT_MODE, DEFAULT_TABLE_INSERT_ROW_COUNT, TABLE_INSERT_MODES } from '../../core/tableInsertBuilder.js'
+import type { TableInsertMode } from '../../core/tableInsertBuilder.js'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdDialog from '../../ui/primitives/PdDialog.vue'
 import PdInputNumber from '../../ui/primitives/PdInputNumber.vue'
@@ -12,8 +13,9 @@ const props = defineProps({
     default: false,
   },
 })
-const emit = defineEmits(['confirm', 'cancel'])
-const mode = ref(DEFAULT_TABLE_INSERT_MODE)
+interface CreateTableResult { mode: TableInsertMode, columnCount: number, rowCount: number }
+const emit = defineEmits<{ confirm: [result: CreateTableResult], cancel: [] }>()
+const mode = ref<TableInsertMode>(DEFAULT_TABLE_INSERT_MODE)
 const columnCount = ref(DEFAULT_TABLE_INSERT_COLUMN_COUNT)
 const rowCount = ref(DEFAULT_TABLE_INSERT_ROW_COUNT)
 function resetState() {
@@ -21,10 +23,10 @@ function resetState() {
   columnCount.value = DEFAULT_TABLE_INSERT_COLUMN_COUNT
   rowCount.value = DEFAULT_TABLE_INSERT_ROW_COUNT
 }
-function defaultRowCountForMode(value) {
+function defaultRowCountForMode(value: TableInsertMode): number {
   return value === TABLE_INSERT_MODES.CUSTOM ? DEFAULT_CUSTOM_TABLE_INSERT_ROW_COUNT : DEFAULT_TABLE_INSERT_ROW_COUNT
 }
-function normalizeCount(value, fallback) {
+function normalizeCount(value: unknown, fallback: number): number {
   const numeric = Number(value)
   if (!Number.isFinite(numeric)) {
     return fallback
@@ -39,7 +41,7 @@ function confirm() {
     rowCount: normalizeCount(rowCount.value, fallbackRowCount),
   })
 }
-function onDialogVisibleChange(value) {
+function onDialogVisibleChange(value: boolean): void {
   if (!value) {
     emit('cancel')
   }

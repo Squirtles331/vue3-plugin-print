@@ -11,7 +11,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'change'])
 const inputClass = computed(() => ['pd-input-number', `pd-input-number--${props.size}`])
-function normalizeValue(value) {
+function normalizeValue(value: unknown): number {
   let next = Number(value)
   if (!Number.isFinite(next)) {
     next = 0
@@ -27,7 +27,9 @@ function normalizeValue(value) {
   }
   return next
 }
-function updateValue(event) {
+function updateValue(event: Event): void {
+  if (!(event.target instanceof HTMLInputElement))
+    return
   const next = normalizeValue(event.target.value)
   emit('update:modelValue', next)
   emit('change', next)

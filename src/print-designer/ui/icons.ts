@@ -1,7 +1,7 @@
 import PdIcon from './primitives/PdIcon.vue'
 
 export { ICON_PATHS } from './iconPaths.js'
-function createIcon(name) {
+function createIcon(name: string) {
   return defineComponent({
     name,
     setup() {

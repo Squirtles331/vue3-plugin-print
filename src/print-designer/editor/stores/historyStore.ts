@@ -1,6 +1,13 @@
+export interface EditorCommand {
+  id: string
+  label: string
+  execute: () => unknown
+  undo: () => unknown
+}
+
 export const useEditorHistoryStore = defineStore('printDesignerHistory', () => {
-  const undoStack = ref([])
-  const redoStack = ref([])
+  const undoStack = ref<EditorCommand[]>([])
+  const redoStack = ref<EditorCommand[]>([])
   const isApplyingHistory = ref(false)
   const lastCommandName = ref('No commands yet')
   const canUndo = computed(() => undoStack.value.length > 0)
@@ -11,10 +18,7 @@ export const useEditorHistoryStore = defineStore('printDesignerHistory', () => {
       label: command.label || command.id || `Command ${index + 1}`,
     }))
     .reverse())
-  function execute(command) {
-    if (!command?.execute || !command?.undo) {
-      return
-    }
+  function execute(command: EditorCommand): void {
     command.execute()
     undoStack.value = [...undoStack.value, command]
     redoStack.value = []

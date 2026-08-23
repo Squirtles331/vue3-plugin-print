@@ -10,7 +10,7 @@ export interface GridDefinition {
 export function pickGridSpacingMm(pixelsPerUnit: number): number {
   const steps = [1, 2, 5, 10, 20, 25, 50]
   const targetMinorGapPx = 18
-  return steps.find(step => step * pixelsPerUnit >= targetMinorGapPx) || steps[steps.length - 1]
+  return steps.find(step => step * pixelsPerUnit >= targetMinorGapPx) ?? 50
 }
 export function createGridDefinition(pixelsPerUnit: number): GridDefinition {
   const minorMm = pickGridSpacingMm(pixelsPerUnit)
