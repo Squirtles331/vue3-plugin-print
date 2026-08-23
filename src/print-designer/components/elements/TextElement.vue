@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TemplateElement, UnknownRecord } from '../../types.js'
 import { FONT_FAMILY_OPTIONS } from '../../core/textFormatting.js'
 import { createUpdateObjectPropsCommand } from '../../editor/commands/documentCommands.js'
 import { executeEditorCommand } from '../../editor/commands/executeCommand.js'
@@ -11,12 +12,7 @@ import { useEditorViewportStore } from '../../editor/stores/viewportStore.js'
 import { resolveDataPath } from '../../runtime/dataResolver.js'
 import { bindingLabel, textStyle } from './elementPreview.js'
 
-const props = defineProps({
-  object: {
-    type: Object,
-    required: true,
-  },
-})
+const props = defineProps<{ object: TemplateElement }>()
 const emit = defineEmits(['start-object-drag'])
 const documentStore = useEditorDocumentStore()
 const historyStore = useEditorHistoryStore()

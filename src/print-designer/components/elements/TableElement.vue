@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import type { CSSProperties } from 'vue'
+import type { TemplateElement } from '../../types.js'
+import type { TableCellDescriptor, TableColumn, TableRow } from '../../core/tableModel.js'
 import { normalizeTableCell, normalizeTableColumns, normalizeTableRowHeights, renameTableColumn, shouldRenderTableCell, tableCellColSpan, tableCellDisplayValue, tableCellRowSpan, tableCellStyle, tableCellValue, tableRowHeight, updateTableCell, updateTableRowHeight } from '../../core/tableModel.js'
 import { formatTableSummaryCell } from '../../core/tableSummary.js'
 import { createUpdateObjectPropsCommand } from '../../editor/commands/documentCommands.js'
@@ -10,36 +13,70 @@ import { useEditorSelectionStore } from '../../editor/stores/selectionStore.js'
 import { formatTableValue, resolveRelativeRecordPath } from '../../runtime/propertySemantics.js'
 import { hasBlankTableHeaders } from './elementPreview.js'
 
-const props = defineProps({
-  object: {
-    type: Object,
-    required: true,
-  },
-})
-const emit = defineEmits(['start-object-drag'])
+const props = defineProps<{ object: TemplateElement }>()
+const emit = defineEmits<{ 'start-object-drag': [PointerEvent] }>()
+
+type DisplaySection = 'header' | 'body' | 'footer'
+type TableDisplayRow = TableRow & { __pdKey: string }
+interface CellCoordinate {
+  rowIndex: number
+  colField: string
+  section: 'body' | 'footer'
+}
+interface ColumnResizeState {
+  index: number
+  startX: number
+  startWidth: number
+  hostWidth: number
+  total: number
+}
+interface RowResizeState {
+  section: DisplaySection
+  rowIndex: number
+  startY: number
+  startHeight: number
+}
+interface TableEditForm {
+  kind: '' | 'header' | 'footer'
+  index: number
+  rowIndex: number
+  colField: string
+  title: string
+  key: string
+  value: string
+  field: string
+  position: { top: number, left: number }
+}
+type TableCssProperties = CSSProperties & Record<`--${string}`, string | number | undefined>
+
+function stringValue(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value : fallback
+}
+
 const documentStore = useEditorDocumentStore()
 const historyStore = useEditorHistoryStore()
 const selectionStore = useEditorSelectionStore()
 const { selectedIds, tableSelection } = storeToRefs(selectionStore)
-const tableHostRef = ref(null)
-const inlineEditorRef = ref(null)
-const inlineEditingCell = ref(null)
+const tableHostRef = ref<HTMLDivElement | null>(null)
+const inlineEditorRef = ref<HTMLTextAreaElement | HTMLTextAreaElement[] | null>(null)
+const inlineEditingCell = ref<CellCoordinate | null>(null)
 const inlineEditingValue = ref('')
-const selectionStart = ref(null)
+const selectionStart = ref<CellCoordinate | null>(null)
 const isSelecting = ref(false)
-const tempColumnWidths = ref({})
-const tempRowHeights = ref({})
-const columnResize = ref(null)
-const rowResize = ref(null)
-const editFormRef = ref(null)
-const editForm = ref({ kind: '', index: -1, rowIndex: -1, colField: '', title: '', key: '', value: '', field: '', position: { top: 0, left: 0 } })
+const tempColumnWidths = ref<Record<string, number>>({})
+const tempRowHeights = ref<Record<string, number>>({})
+const columnResize = ref<ColumnResizeState | null>(null)
+const rowResize = ref<RowResizeState | null>(null)
+const editFormRef = ref<HTMLFormElement | null>(null)
+const editForm = ref<TableEditForm>({ kind: '', index: -1, rowIndex: -1, colField: '', title: '', key: '', value: '', field: '', position: { top: 0, left: 0 } })
 const hideHeaderLabels = computed(() => hasBlankTableHeaders(props.object))
 const columns = computed(() => normalizeTableColumns(props.object.props?.columns))
 const canEditTable = computed(() => selectedIds.value.length === 1 && selectedIds.value[0] === props.object.id && !props.object.locked)
-const sourceRows = computed(() => {
-  if (Array.isArray(props.object.props?.sampleData))
-    return props.object.props.sampleData
-  return []
+const sourceRows = computed<TableRow[]>(() => {
+  if (!Array.isArray(props.object.props?.sampleData))
+    return []
+  return props.object.props.sampleData
+    .filter((row): row is TableRow => row !== null && typeof row === 'object' && !Array.isArray(row))
 })
 const omitRows = computed(() => props.object.editorHints?.omitRows ?? true)
 const requestedRowCount = computed(() => {
@@ -47,30 +84,30 @@ const requestedRowCount = computed(() => {
   return Number.isFinite(value) && value > 0 ? Math.round(value) : sourceRows.value.length || 5
 })
 const visibleRowCount = computed(() => omitRows.value ? Math.min(requestedRowCount.value, 5) : requestedRowCount.value)
-const rows = computed(() => Array.from({ length: visibleRowCount.value }, (_, index) => ({
-  ...(sourceRows.value[index] && typeof sourceRows.value[index] === 'object' ? sourceRows.value[index] : {}),
+const rows = computed<TableDisplayRow[]>(() => Array.from({ length: visibleRowCount.value }, (_, index) => ({
+  ...(sourceRows.value[index] || {}),
   __pdKey: `${props.object.id}-body-${index}`,
 })))
 const showsOmission = computed(() => omitRows.value && Math.max(sourceRows.value.length, requestedRowCount.value) > rows.value.length)
-const footerRows = computed(() => {
+const footerRows = computed<TableDisplayRow[]>(() => {
   if (props.object.props?.showFooter === false)
     return []
   const source = props.object.props?.footerData
   if (Array.isArray(source))
-    return source.map((row, index) => ({ ...(row || {}), __pdKey: `${props.object.id}-footer-${index}` }))
-  if (source && typeof source === 'object')
-    return [{ ...source, __pdKey: `${props.object.id}-footer-0` }]
+    return source.filter((row): row is TableRow => row !== null && typeof row === 'object' && !Array.isArray(row)).map((row, index) => ({ ...row, __pdKey: `${props.object.id}-footer-${index}` }))
+  if (source && typeof source === 'object' && !Array.isArray(source))
+    return [{ ...(source as TableRow), __pdKey: `${props.object.id}-footer-0` }]
   if (!props.object.props?.footerDataVariable)
     return []
-  return [columns.value.reduce((row, column) => {
+  return [columns.value.reduce<TableDisplayRow>((row, column) => {
     row[column.key] = `{{${props.object.props.footerDataVariable}.${column.key}}}`
     row.__pdKey = `${props.object.id}-footer-0`
     return row
-  }, {})]
+  }, { __pdKey: `${props.object.id}-footer-0` })]
 })
 const totalColumnWidth = computed(() => columns.value.reduce((sum, column) => sum + displayColumnWidth(column), 0) || 1)
-const tableLayoutStyle = computed(() => ({ width: '100%', height: '100%', tableLayout: 'fixed' }))
-const tableStyle = computed(() => {
+const tableLayoutStyle = computed<CSSProperties>(() => ({ width: '100%', height: '100%', tableLayout: 'fixed' }))
+const tableStyle = computed<TableCssProperties>(() => {
   const style = props.object.style || {}
   const borderWidth = Math.max(0, Number(style.borderWidth) || 0)
   const borderStyle = style.borderStyle || 'solid'
@@ -104,41 +141,41 @@ const bindingTokens = computed(() => {
     tokens.push({ key: 'footer', label: `页脚：{{${props.object.props.footerDataVariable}}}` })
   return tokens
 })
-function emitDrag(event) {
+function emitDrag(event: PointerEvent) {
   if (!canEditTable.value)
     return
   emit('start-object-drag', event)
 }
-function displayColumnWidth(column) {
+function displayColumnWidth(column: TableColumn): number {
   const temporary = Number(tempColumnWidths.value[column.key])
   return Number.isFinite(temporary) && temporary > 0 ? temporary : column.width
 }
-function columnWidthStyle(column) {
+function columnWidthStyle(column: TableColumn): CSSProperties {
   return { width: `${(displayColumnWidth(column) / totalColumnWidth.value) * 100}%` }
 }
-function rawCell(row, column) {
+function rawCell(row: TableRow | null | undefined, column: Pick<TableColumn, 'key'>): unknown {
   return row?.[column.key]
 }
-function shouldRenderCell(row, column) {
+function shouldRenderCell(row: TableRow | null | undefined, column: TableColumn): boolean {
   return shouldRenderTableCell(rawCell(row, column))
 }
-function cellRowSpan(row, column) {
+function cellRowSpan(row: TableRow | null | undefined, column: TableColumn): number | undefined {
   const value = tableCellRowSpan(rawCell(row, column))
   return value > 1 ? value : undefined
 }
-function cellColSpan(row, column) {
+function cellColSpan(row: TableRow | null | undefined, column: TableColumn): number | undefined {
   const value = tableCellColSpan(rawCell(row, column))
   return value > 1 ? value : undefined
 }
-function isLastVisibleColumn(row, column, columnIndex) {
+function isLastVisibleColumn(row: TableRow | null | undefined, column: TableColumn, columnIndex: number): boolean {
   return columnIndex + tableCellColSpan(rawCell(row, column)) >= columns.value.length
 }
-function cellStyle(column, row, section = 'body') {
+function cellStyle(column: TableColumn, row: TableRow | null, section: DisplaySection = 'body'): CSSProperties {
   const style = props.object.style || {}
-  const textAlign = column.align || (section === 'header' ? style.headerTextAlign : section === 'footer' ? style.footerTextAlign : style.textAlign) || 'left'
+  const textAlign = column.align || stringValue(section === 'header' ? style.headerTextAlign : section === 'footer' ? style.footerTextAlign : style.textAlign, 'left')
   const fontSize = Number(section === 'header' ? style.headerFontSize : section === 'footer' ? style.footerFontSize : style.fontSize) || 10
-  const sectionBackground = section === 'header' ? style.headerBackgroundColor || '#edf3ff' : section === 'footer' ? style.footerBackgroundColor || '#f8fafc' : undefined
-  const sectionColor = section === 'header' ? style.headerColor || style.color || '#172033' : section === 'footer' ? style.footerColor || style.color || '#172033' : style.color || '#172033'
+  const sectionBackground = section === 'header' ? stringValue(style.headerBackgroundColor, '#edf3ff') : section === 'footer' ? stringValue(style.footerBackgroundColor, '#f8fafc') : undefined
+  const sectionColor = section === 'header' ? stringValue(style.headerColor, stringValue(style.color, '#172033')) : section === 'footer' ? stringValue(style.footerColor, stringValue(style.color, '#172033')) : stringValue(style.color, '#172033')
   return {
     position: 'relative',
     padding: 'var(--pd-table-cell-y) var(--pd-table-cell-x)',
@@ -149,7 +186,7 @@ function cellStyle(column, row, section = 'body') {
     verticalAlign: style.verticalAlign || 'top',
     fontSize: `${Math.max(9, fontSize)}px`,
     fontWeight: section === 'header' ? '700' : section === 'footer' ? '600' : style.fontWeight || 'normal',
-    fontStyle: style.fontStyle || 'normal',
+    fontStyle: stringValue(style.fontStyle, 'normal') as CSSProperties['fontStyle'],
     textDecoration: style.textDecoration || 'none',
     lineHeight: style.lineHeight || 1.35,
     letterSpacing: `${Number(style.letterSpacing) || 0}px`,
@@ -159,33 +196,33 @@ function cellStyle(column, row, section = 'body') {
     ...tableCellStyle(rawCell(row, column)),
   }
 }
-function rowStyle(section, rowIndex) {
+function rowStyle(section: DisplaySection, rowIndex: number): CSSProperties {
   const key = `${section}:${rowIndex}`
   const temporary = Number(tempRowHeights.value[key])
   const height = Number.isFinite(temporary) && temporary > 0 ? temporary : tableRowHeight(props.object.props, section, rowIndex)
   return height > 0 ? { height: `${mmToCssPx(height)}px` } : {}
 }
-function displayValue(row, column) {
+function displayValue(row: TableRow | null | undefined, column: TableColumn): string {
   const resolved = resolveRelativeRecordPath(row, column.valuePath)
   const value = resolved.found ? resolved.value : rawCell(row, column)
   const text = tableCellDisplayValue(value, sourceRows.value)
   return formatTableValue(formatTableSummaryCell(text, { pageRows: sourceRows.value, totalRows: sourceRows.value }), column.formatter)
 }
-function isCellSelected(rowIndex, colField, section) {
+function isCellSelected(rowIndex: number, colField: string, section: 'body' | 'footer'): boolean {
   return tableSelection.value?.tableId === props.object.id
     && tableSelection.value.cells.some(cell => cell.rowIndex === rowIndex && cell.colField === colField && cell.section === section)
 }
-function setSelection(cells, section) {
+function setSelection(cells: readonly CellCoordinate[], section: 'body' | 'footer') {
   selectionStore.setTableSelection(props.object.id, cells, section)
 }
-function startCellSelection(event, rowIndex, colField, section) {
+function startCellSelection(event: PointerEvent, rowIndex: number, colField: string, section: 'body' | 'footer') {
   if (!canEditTable.value || event.button !== 0)
     return
   isSelecting.value = true
   selectionStart.value = { rowIndex, colField, section }
   setSelection([{ rowIndex, colField, section }], section)
 }
-function expandCellSelection(rowIndex, colField, section) {
+function expandCellSelection(rowIndex: number, colField: string, section: 'body' | 'footer') {
   const start = selectionStart.value
   if (!isSelecting.value || !start || start.section !== section)
     return
@@ -196,7 +233,9 @@ function expandCellSelection(rowIndex, colField, section) {
   const cells = []
   for (let row = Math.min(start.rowIndex, rowIndex); row <= Math.max(start.rowIndex, rowIndex); row += 1) {
     for (let column = Math.min(startColumn, endColumn); column <= Math.max(startColumn, endColumn); column += 1) {
-      cells.push({ rowIndex: row, colField: columns.value[column].key, section })
+      const targetColumn = columns.value[column]
+      if (targetColumn)
+        cells.push({ rowIndex: row, colField: targetColumn.key, section })
     }
   }
   setSelection(cells, section)
@@ -205,11 +244,11 @@ function stopCellSelection() {
   isSelecting.value = false
   selectionStart.value = null
 }
-function isInlineEditingCurrentCell(rowIndex, colField, section) {
+function isInlineEditingCurrentCell(rowIndex: number, colField: string, section: 'body' | 'footer'): boolean {
   const editing = inlineEditingCell.value
   return Boolean(editing && editing.rowIndex === rowIndex && editing.colField === colField && editing.section === section)
 }
-async function startCellInlineEdit(event, rowIndex, colField, section) {
+async function startCellInlineEdit(event: MouseEvent, rowIndex: number, colField: string, section: 'body' | 'footer') {
   if (!canEditTable.value)
     return
   const row = section === 'footer' ? footerRows.value[rowIndex] : rows.value[rowIndex]
@@ -221,7 +260,7 @@ async function startCellInlineEdit(event, rowIndex, colField, section) {
   editor?.focus?.()
   editor?.select?.()
 }
-function commitObjectPatch(patch, label) {
+function commitObjectPatch(patch: Partial<TemplateElement>, label: string): boolean {
   if (!canEditTable.value)
     return false
   const command = createUpdateObjectPropsCommand(documentStore, props.object.id, patch)
@@ -231,7 +270,7 @@ function commitObjectPatch(patch, label) {
   executeEditorCommand(historyStore, command)
   return true
 }
-function commitTableProps(patch, label) {
+function commitTableProps(patch: Record<string, unknown>, label: string): boolean {
   return commitObjectPatch({ props: { ...(props.object.props || {}), ...patch } }, label)
 }
 function commitCellInlineEdit() {
@@ -248,7 +287,7 @@ function cancelCellInlineEdit() {
   inlineEditingCell.value = null
   inlineEditingValue.value = ''
 }
-function handleInlineCellEditorKeydown(event) {
+function handleInlineCellEditorKeydown(event: KeyboardEvent) {
   event.stopPropagation()
   if (event.key === 'Escape') {
     event.preventDefault()
@@ -259,16 +298,19 @@ function handleInlineCellEditorKeydown(event) {
     commitCellInlineEdit()
   }
 }
-function startHeaderEdit(event, index) {
+function startHeaderEdit(event: MouseEvent, index: number) {
   if (!canEditTable.value || !columns.value[index])
     return
   const column = columns.value[index]
   editForm.value = { kind: 'header', index, rowIndex: -1, colField: '', title: column.title, key: column.key, value: '', field: '', position: popoverPosition(event) }
 }
-function startFooterEdit(event, rowIndex, colField) {
+function startFooterEdit(event: MouseEvent, rowIndex: number, colField: string) {
   if (!canEditTable.value)
     return
   const cell = normalizeTableCell(footerRows.value[rowIndex]?.[colField])
+  const descriptor = typeof cell === 'object' && cell !== null && !Array.isArray(cell)
+    ? cell as TableCellDescriptor
+    : null
   editForm.value = {
     kind: 'footer',
     index: -1,
@@ -277,12 +319,12 @@ function startFooterEdit(event, rowIndex, colField) {
     title: '',
     key: '',
     value: String(tableCellValue(cell) ?? ''),
-    field: cell?.field === colField ? colField : '',
+    field: descriptor?.field === colField ? colField : '',
     position: popoverPosition(event),
   }
   setSelection([{ rowIndex, colField, section: 'footer' }], 'footer')
 }
-function popoverPosition(event) {
+function popoverPosition(event: MouseEvent) {
   return { top: Math.max(8, event.clientY + 8), left: Math.max(8, event.clientX + 8) }
 }
 function closeEditForm() {
@@ -292,19 +334,25 @@ function saveEditForm() {
   const form = editForm.value
   if (form.kind === 'header') {
     const next = renameTableColumn(columns.value, props.object.props?.sampleData, props.object.props?.footerData, form.index, form.key, form.title)
-    if (next?.error)
+    if (next && 'error' in next)
       return
     if (next)
       commitTableProps(next, '编辑表格列')
   }
   else if (form.kind === 'footer') {
     const rows = updateTableCell(props.object.props?.footerData, columns.value, form.rowIndex, form.colField, form.value)
-    const cell = normalizeTableCell(rows[form.rowIndex][form.colField])
+    const targetRow = rows[form.rowIndex]
+    if (!targetRow)
+      return
+    const cell = normalizeTableCell(targetRow[form.colField])
+    const descriptor = typeof cell === 'object' && cell !== null && !Array.isArray(cell)
+      ? cell as TableCellDescriptor
+      : { value: cell ?? '' }
     const summaryField = form.field === form.colField ? form.colField : ''
-    rows[form.rowIndex][form.colField] = summaryField
-      ? { ...cell, field: summaryField }
+    targetRow[form.colField] = summaryField
+      ? { ...descriptor, field: summaryField }
       : (() => {
-          const nextCell = { ...cell }
+          const nextCell = { ...descriptor }
           delete nextCell.field
           return Object.keys(nextCell).length === 1 && Object.hasOwn(nextCell, 'value') ? nextCell.value : nextCell
         })()
@@ -312,16 +360,18 @@ function saveEditForm() {
   }
   closeEditForm()
 }
-function startColumnResize(event, index) {
+function startColumnResize(event: PointerEvent, index: number) {
   if (!canEditTable.value)
     return
   const column = columns.value[index]
+  if (!column)
+    return
   const hostWidth = tableHostRef.value?.getBoundingClientRect().width || 1
   columnResize.value = { index, startX: event.clientX, startWidth: displayColumnWidth(column), hostWidth, total: totalColumnWidth.value }
   window.addEventListener('pointermove', moveColumnResize)
   window.addEventListener('pointerup', endColumnResize, { once: true })
 }
-function moveColumnResize(event) {
+function moveColumnResize(event: PointerEvent) {
   if (!columnResize.value)
     return
   const resize = columnResize.value
@@ -338,23 +388,24 @@ function endColumnResize() {
   if (!resize)
     return
   const column = columns.value[resize.index]
-  const width = Number(tempColumnWidths.value[column?.key])
+  const width = column ? Number(tempColumnWidths.value[column.key]) : Number.NaN
   tempColumnWidths.value = {}
   if (!column || !Number.isFinite(width) || width <= 0)
     return
   const nextColumns = columns.value.map((item, index) => index === resize.index ? { ...item, width } : item)
   commitTableProps({ columns: nextColumns }, '调整表格列宽')
 }
-function startRowResize(event, section, rowIndex) {
+function startRowResize(event: PointerEvent, section: DisplaySection, rowIndex: number) {
   if (!canEditTable.value)
     return
-  const row = event.currentTarget?.closest('tr')
+  const target = event.currentTarget
+  const row = target instanceof HTMLElement ? target.closest('tr') : null
   const fallback = tableRowHeight(props.object.props, section, rowIndex) || 6
   rowResize.value = { section, rowIndex, startY: event.clientY, startHeight: (row?.getBoundingClientRect().height || mmToCssPx(fallback)) / MM_TO_CSS_PX }
   window.addEventListener('pointermove', moveRowResize)
   window.addEventListener('pointerup', endRowResize, { once: true })
 }
-function moveRowResize(event) {
+function moveRowResize(event: PointerEvent) {
   if (!rowResize.value)
     return
   const resize = rowResize.value
@@ -379,8 +430,8 @@ function endRowResize() {
     commitTableProps({ rowHeights: updateTableRowHeight(normalizeTableRowHeights(props.object.props?.rowHeights), resize.section, resize.rowIndex, height) }, '调整表格行高')
   }
 }
-function onDocumentPointerDown(event) {
-  if (editFormRef.value && !editFormRef.value.contains(event.target))
+function onDocumentPointerDown(event: PointerEvent) {
+  if (editFormRef.value && event.target instanceof Node && !editFormRef.value.contains(event.target))
     closeEditForm()
 }
 watch(() => selectedIds.value.join(','), () => {

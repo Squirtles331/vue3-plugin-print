@@ -1,7 +1,39 @@
-function roundMm(value) {
+export type SnapSource = 'page' | 'guide' | 'grid'
+export type SnapEdge = 'start' | 'end'
+export interface AxisSnapReference {
+  source: SnapSource
+  position: number
+}
+export interface AxisSnapResult extends AxisSnapReference {
+  edge: SnapEdge
+  distancePx: number
+  snappedValue: number
+}
+interface AxisSnapOptions {
+  value: number
+  size: number
+  references: readonly AxisSnapReference[]
+  pixelsPerUnit: number
+  tolerancePx: number
+}
+interface ObjectSnapOptions {
+  x: number
+  y: number
+  width: number
+  height: number
+  pageWidthMm: number
+  pageHeightMm: number
+  verticalGuides: readonly number[]
+  horizontalGuides: readonly number[]
+  gridSpacingMm: number | null
+  pixelsPerUnit: number
+  tolerancePx?: number
+}
+
+function roundMm(value: number): number {
   return +value.toFixed(2)
 }
-function dedupeReferences(references) {
+function dedupeReferences(references: readonly AxisSnapReference[]): AxisSnapReference[] {
   const seen = new Set()
   return references.filter((reference) => {
     const key = `${reference.source}:${roundMm(reference.position)}`
@@ -12,11 +44,11 @@ function dedupeReferences(references) {
     return true
   })
 }
-function buildGridReferences(pageSizeMm, gridSpacingMm) {
+function buildGridReferences(pageSizeMm: number, gridSpacingMm: number | null): AxisSnapReference[] {
   if (!Number.isFinite(gridSpacingMm) || gridSpacingMm <= 0) {
     return []
   }
-  const references = []
+  const references: AxisSnapReference[] = []
   for (let position = 0; position <= pageSizeMm + 0.001; position += gridSpacingMm) {
     references.push({
       source: 'grid',
@@ -25,7 +57,7 @@ function buildGridReferences(pageSizeMm, gridSpacingMm) {
   }
   return references
 }
-export function buildAxisSnapReferences(pageSizeMm, guides, gridSpacingMm) {
+export function buildAxisSnapReferences(pageSizeMm: number, guides: readonly number[], gridSpacingMm: number | null): AxisSnapReference[] {
   return dedupeReferences([
     { source: 'page', position: 0 },
     { source: 'page', position: roundMm(pageSizeMm) },
@@ -36,12 +68,12 @@ export function buildAxisSnapReferences(pageSizeMm, guides, gridSpacingMm) {
     ...buildGridReferences(pageSizeMm, gridSpacingMm),
   ]).sort((left, right) => left.position - right.position)
 }
-function resolveAxisSnap({ value, size, references, pixelsPerUnit, tolerancePx }) {
+function resolveAxisSnap({ value, size, references, pixelsPerUnit, tolerancePx }: AxisSnapOptions): AxisSnapResult | null {
   const candidates = [
     { edge: 'start', position: value, offset: 0 },
     { edge: 'end', position: value + size, offset: size },
   ]
-  let best = null
+  let best: AxisSnapResult | null = null
   candidates.forEach((candidate) => {
     references.forEach((reference) => {
       const distancePx = Math.abs(reference.position - candidate.position) * pixelsPerUnit
@@ -61,7 +93,7 @@ function resolveAxisSnap({ value, size, references, pixelsPerUnit, tolerancePx }
   })
   return best
 }
-export function resolveObjectSnap({ x, y, width, height, pageWidthMm, pageHeightMm, verticalGuides, horizontalGuides, gridSpacingMm, pixelsPerUnit, tolerancePx = 6 }) {
+export function resolveObjectSnap({ x, y, width, height, pageWidthMm, pageHeightMm, verticalGuides, horizontalGuides, gridSpacingMm, pixelsPerUnit, tolerancePx = 6 }: ObjectSnapOptions) {
   const xReferences = buildAxisSnapReferences(pageWidthMm, verticalGuides, gridSpacingMm)
   const yReferences = buildAxisSnapReferences(pageHeightMm, horizontalGuides, gridSpacingMm)
   const xSnap = resolveAxisSnap({

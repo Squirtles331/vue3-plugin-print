@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
+import type { PrintElementType, TemplateElement } from '../../types.js'
 import BarcodeElement from './BarcodeElement.vue'
 import CircleElement from './CircleElement.vue'
 import ImageElement from './ImageElement.vue'
@@ -10,14 +12,9 @@ import RectElement from './RectElement.vue'
 import TableElement from './TableElement.vue'
 import TextElement from './TextElement.vue'
 
-const props = defineProps({
-  object: {
-    type: Object,
-    required: true,
-  },
-})
-const emit = defineEmits(['start-object-drag'])
-const components = {
+const props = defineProps<{ object: TemplateElement }>()
+const emit = defineEmits<{ 'start-object-drag': [PointerEvent] }>()
+const components: Record<PrintElementType, Component> = {
   text: TextElement,
   image: ImageElement,
   table: TableElement,

@@ -1,13 +1,9 @@
 <script setup lang="ts">
+import type { TemplateElement } from '../../types.js'
 import { machineCodeOptions } from '../../runtime/propertySemantics.js'
 import { encodedPreviewValue, hashPreviewSeed, previewBackground, previewForeground, previewPanelStyle } from './elementPreview.js'
 
-const props = defineProps({
-  object: {
-    type: Object,
-    required: true,
-  },
-})
+const props = defineProps<{ object: TemplateElement }>()
 const value = computed(() => encodedPreviewValue(props.object))
 const size = computed(() => {
   switch (props.object.props?.eccLevel || 'M') {

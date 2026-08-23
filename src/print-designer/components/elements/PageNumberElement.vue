@@ -1,12 +1,8 @@
 <script setup lang="ts">
+import type { TemplateElement } from '../../types.js'
 import { pageNumberValue, textStyle } from './elementPreview.js'
 
-const props = defineProps({
-  object: {
-    type: Object,
-    required: true,
-  },
-})
+const props = defineProps<{ object: TemplateElement }>()
 const value = computed(() => pageNumberValue(props.object))
 const contentStyle = computed(() => textStyle(props.object))
 </script>

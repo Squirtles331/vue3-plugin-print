@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { CSSProperties } from 'vue'
+import type { PrintElementType, TemplateElement } from '../../types.js'
 import { getElementDefinition } from '../../core/elementFactory'
 import { createMoveObjectCommand, createRemoveObjectsCommand, createTransformObjectCommand } from '../../editor/commands/documentCommands.js'
 import { executeEditorCommand } from '../../editor/commands/executeCommand.js'
@@ -14,6 +16,50 @@ import { buildAxisSnapReferences, resolveObjectSnap } from '../../editor/workspa
 import { formatTableValue, machineCodeOptions, resolveRelativeRecordPath } from '../../runtime/propertySemantics.js'
 import ElementRenderer from '../elements/ElementRenderer.vue'
 
+type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
+type SnapSource = 'page' | 'guide' | 'grid'
+interface CanvasPoint { x: number, y: number }
+interface CanvasRect extends CanvasPoint { width: number, height: number }
+interface AxisReference { source: SnapSource, position: number }
+interface AxisSnap { position: number, source: SnapSource, distancePx: number }
+interface ActiveAxisSnap { position: number, edge: 'start' | 'end', source: SnapSource }
+interface ActiveSnapState { x: ActiveAxisSnap | null, y: ActiveAxisSnap | null }
+interface ObjectSnapshot extends CanvasRect { id: string }
+interface MoveInteraction {
+  mode: 'move'
+  objectId: string
+  objectIds: string[]
+  startObjects: ObjectSnapshot[]
+  startPointerX: number
+  startPointerY: number
+  startObjectX: number
+  startObjectY: number
+  width: number
+  height: number
+}
+interface ResizeInteraction {
+  mode: 'resize'
+  handle: ResizeHandle
+  objectId: string
+  objectIds: string[]
+  startObjects: ObjectSnapshot[]
+  startPointerX: number
+  startPointerY: number
+  startObjectX: number
+  startObjectY: number
+  startWidth: number
+  startHeight: number
+}
+interface GroupResizeInteraction extends Omit<ResizeInteraction, 'mode'> {
+  mode: 'resize-group'
+  groupBounds: CanvasRect
+}
+type InteractionState = MoveInteraction | ResizeInteraction | GroupResizeInteraction
+interface SelectionMarquee { start: CanvasPoint, current: CanvasPoint, baseIds: string[] }
+interface ContextMenuPosition { x: number, y: number }
+interface ResizeSnapResult { rect: CanvasRect, activeSnap: ActiveSnapState }
+type ResizeInput = CanvasRect & Partial<Pick<TemplateElement, 'type' | 'props'>>
+
 const props = defineProps({
   pixelsPerUnit: {
     type: Number,
@@ -28,7 +74,7 @@ const documentStore = useEditorDocumentStore()
 const historyStore = useEditorHistoryStore()
 const selectionStore = useEditorSelectionStore()
 const viewportStore = useEditorViewportStore()
-const resizeHandles = [
+const resizeHandles: ReadonlyArray<{ key: ResizeHandle, label: string }> = [
   { key: 'nw', label: '左上缩放' },
   { key: 'n', label: '上边缩放' },
   { key: 'ne', label: '右上缩放' },
@@ -41,30 +87,30 @@ const resizeHandles = [
 const { currentPage, pageObjectMap, objectsById, pageWidthMm, pageHeightMm, pageWidthPx, pageHeightPx, marginTopMm, marginRightMm, marginBottomMm, marginLeftMm, pageBackground, pageCornerVisible, headerLineVisible, footerLineVisible, headerOffsetMm, footerOffsetMm, currentPageGroups } = storeToRefs(documentStore)
 const { gridVisible, safeAreaVisible, guidesVisible, horizontalGuides, verticalGuides, snapEnabled, pageOutlineVisible, allowOverflowDrag } = storeToRefs(viewportStore)
 const { selectedIds, hoverObjectId, activeHandle } = storeToRefs(selectionStore)
-const paperRef = ref(null)
-const interactionState = ref(null)
-const selectionMarquee = ref(null)
-const contextMenu = ref(null)
-const activeSnap = ref({
+const paperRef = ref<HTMLElement | null>(null)
+const interactionState = ref<InteractionState | null>(null)
+const selectionMarquee = ref<SelectionMarquee | null>(null)
+const contextMenu = ref<ContextMenuPosition | null>(null)
+const activeSnap = ref<ActiveSnapState>({
   x: null,
   y: null,
 })
-function roundMm(value) {
+function roundMm(value: number): number {
   return +value.toFixed(2)
 }
-function clamp(value, min, max) {
+function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
-function clampObjectPosition(position, size, pageSize) {
+function clampObjectPosition(position: number, size: number, pageSize: number): number {
   if (allowOverflowDrag.value) {
     return roundMm(position)
   }
   return clamp(roundMm(position), 0, Math.max(0, roundMm(pageSize - size)))
 }
-function isCornerHandle(handle = '') {
+function isCornerHandle(handle: string = ''): boolean {
   return handle.length === 2
 }
-function isAspectRatioLocked(object, handle) {
+function isAspectRatioLocked(object: Partial<Pick<TemplateElement, 'type' | 'props'>> | null | undefined, handle: string): boolean {
   if (!object || !isCornerHandle(handle)) {
     return false
   }
@@ -73,20 +119,20 @@ function isAspectRatioLocked(object, handle) {
   }
   return !!object.props?.keepAspectRatio
 }
-function isAutoHeightTextObject(object) {
+function isAutoHeightTextObject(object: TemplateElement | null | undefined): boolean {
   return object?.type === 'text' && !!object?.props?.autoHeight
 }
-function visibleResizeHandles(object) {
+function visibleResizeHandles(object: TemplateElement): ReadonlyArray<{ key: ResizeHandle, label: string }> {
   if (!isAutoHeightTextObject(object)) {
     return resizeHandles
   }
   return resizeHandles.filter(handle => handle.key === 'e' || handle.key === 'w')
 }
-function resolveEdgeSnap(position, references, pixelsPerUnit, tolerancePx = 6) {
+function resolveEdgeSnap(position: number | null, references: readonly AxisReference[], pixelsPerUnit: number, tolerancePx = 6): AxisSnap | null {
   if (!Number.isFinite(position)) {
     return null
   }
-  let best = null
+  let best: AxisSnap | null = null
   references.forEach((reference) => {
     const distancePx = Math.abs(reference.position - position) * pixelsPerUnit
     if (distancePx > tolerancePx) {
@@ -102,7 +148,7 @@ function resolveEdgeSnap(position, references, pixelsPerUnit, tolerancePx = 6) {
   })
   return best
 }
-function resolveResizeSnap(rect, startRect, handle) {
+function resolveResizeSnap(rect: CanvasRect, startRect: ResizeInput, handle: ResizeHandle): ResizeSnapResult {
   const pixelsPerUnit = props.pixelsPerUnit * props.zoom
   const gridSpacingMm = gridVisible.value ? gridDefinition.value.minorMm : null
   const xReferences = buildAxisSnapReferences(pageWidthMm.value, guidesVisible.value ? verticalGuides.value : [], gridSpacingMm)
@@ -212,7 +258,9 @@ function resolveResizeSnap(rect, startRect, handle) {
 const allPageObjects = computed(() => {
   const pageId = currentPage.value?.id || 'page-1'
   const objectIds = pageObjectMap.value[pageId] || []
-  return objectIds.map(objectId => objectsById.value[objectId]).filter(Boolean)
+  return objectIds
+    .map(objectId => objectsById.value[objectId])
+    .filter((object): object is TemplateElement => object !== undefined)
 })
 const pageObjects = computed(() => allPageObjects.value.filter(object => object.visible !== false))
 const hiddenObjectCount = computed(() => allPageObjects.value.length - pageObjects.value.length)
@@ -235,15 +283,15 @@ const canvasEmptyState = computed(() => {
   }
 })
 const gridDefinition = computed(() => createGridDefinition(props.pixelsPerUnit))
-const paperStyle = computed(() => ({
+const paperStyle = computed<CSSProperties>(() => ({
   width: `${pageWidthPx.value}px`,
   height: `${pageHeightPx.value}px`,
   background: pageBackground.value,
 }))
-const safeAreaStyle = computed(() => ({
+const safeAreaStyle = computed<CSSProperties>(() => ({
   inset: `${mmToCssPx(marginTopMm.value)}px ${mmToCssPx(marginRightMm.value)}px ${mmToCssPx(marginBottomMm.value)}px ${mmToCssPx(marginLeftMm.value)}px`,
 }))
-const selectionMarqueeStyle = computed(() => {
+const selectionMarqueeStyle = computed<CSSProperties>(() => {
   const marquee = selectionMarquee.value
   if (!marquee) {
     return {}
@@ -258,7 +306,7 @@ const selectionMarqueeStyle = computed(() => {
   }
 })
 const hasContextGroup = computed(() => currentPageGroups.value.some(group => group.elementIds?.some(id => selectedIds.value.includes(id))))
-function isOutsideSafeArea(object) {
+function isOutsideSafeArea(object: TemplateElement | null | undefined): boolean {
   if (!object || object.printable === false) {
     return false
   }
@@ -267,13 +315,13 @@ function isOutsideSafeArea(object) {
     || object.x + object.width > pageWidthMm.value - marginRightMm.value
     || object.y + object.height > pageHeightMm.value - marginBottomMm.value
 }
-const headerLineStyle = computed(() => ({
+const headerLineStyle = computed<CSSProperties>(() => ({
   top: `${mmToCssPx(clamp(headerOffsetMm.value, 0, pageHeightMm.value))}px`,
 }))
-const footerLineStyle = computed(() => ({
+const footerLineStyle = computed<CSSProperties>(() => ({
   bottom: `${mmToCssPx(clamp(footerOffsetMm.value, 0, pageHeightMm.value))}px`,
 }))
-const gridStyle = computed(() => ({
+const gridStyle = computed<CSSProperties>(() => ({
   backgroundImage: [
     'linear-gradient(rgba(191, 201, 214, 0.26) 1px, transparent 1px)',
     'linear-gradient(90deg, rgba(191, 201, 214, 0.26) 1px, transparent 1px)',
@@ -288,10 +336,10 @@ const gridStyle = computed(() => ({
   ].join(', '),
   backgroundPosition: '0 0, 0 0, 0 0, 0 0',
 }))
-function elementLabel(type) {
+function elementLabel(type: PrintElementType): string {
   return getElementDefinition(type)?.label || type
 }
-function objectFrameStyle(object) {
+function objectFrameStyle(object: TemplateElement): CSSProperties {
   const autoHeight = isAutoHeightTextObject(object)
   return {
     left: `${mmToCssPx(object.x)}px`,
@@ -299,15 +347,21 @@ function objectFrameStyle(object) {
     width: `${mmToCssPx(object.width)}px`,
     height: autoHeight ? 'auto' : `${mmToCssPx(object.height)}px`,
     minHeight: autoHeight ? `${mmToCssPx(object.height)}px` : undefined,
-    opacity: object.opacity ?? 1,
+    opacity: Number.isFinite(Number(object.style.opacity)) ? Number(object.style.opacity) : 1,
   }
 }
-function objectContentStyle(object) {
+function objectContentStyle(object: TemplateElement): CSSProperties {
   return {
     color: object.style?.color || '#111827',
     background: object.style?.backgroundColor || 'transparent',
   }
 }
+/*
+ * These preview helpers belonged to the pre-ElementRenderer canvas. The
+ * dedicated element components now render each element, so keeping a second
+ * implementation here would leave an untested and divergent rendering path.
+ */
+/*
 function textContentStyle(object) {
   const verticalAlign = object.style?.verticalAlign || 'top'
   const textAlign = object.style?.textAlign || 'left'
@@ -1044,7 +1098,8 @@ function pageNumberContent(object) {
   }
   return current
 }
-function snapSourceLabel(source) {
+*/
+function snapSourceLabel(source: SnapSource): string {
   switch (source) {
     case 'page':
       return '页面'
@@ -1056,7 +1111,7 @@ function snapSourceLabel(source) {
       return '吸附'
   }
 }
-function getPointerPointMm(event) {
+function getPointerPointMm(event: PointerEvent | MouseEvent): CanvasPoint | null {
   const paper = paperRef.value
   if (!paper) {
     return null
@@ -1079,7 +1134,7 @@ function clearCanvasSelection() {
     y: null,
   }
 }
-function onCanvasSurfacePointerDown(event) {
+function onCanvasSurfacePointerDown(event: PointerEvent) {
   closeContextMenu()
   const target = event.target
   if (target instanceof Element && target.closest('.paper-canvas__interaction-layer')) {
@@ -1105,7 +1160,7 @@ function onCanvasSurfacePointerDown(event) {
   window.addEventListener('pointermove', onMarqueePointerMove)
   window.addEventListener('pointerup', onMarqueePointerUp)
 }
-function openContextMenu(object, event) {
+function openContextMenu(object: TemplateElement, event: MouseEvent) {
   const group = currentPageGroups.value.find(candidate => candidate.elementIds?.includes(object.id))
   if (group) {
     selectionStore.selectGroup(group)
@@ -1151,12 +1206,12 @@ function deleteContextSelection() {
   }
   closeContextMenu()
 }
-function marqueeIntersects(object, bounds) {
+function marqueeIntersects(object: TemplateElement, bounds: { left: number, right: number, top: number, bottom: number }): boolean {
   const right = object.x + object.width
   const bottom = object.y + object.height
   return right >= bounds.left && object.x <= bounds.right && bottom >= bounds.top && object.y <= bounds.bottom
 }
-function includeGroupedMembers(ids = []) {
+function includeGroupedMembers(ids: readonly string[] = []): string[] {
   const selected = new Set(ids)
   currentPageGroups.value.forEach((group) => {
     if (group.elementIds?.some(id => selected.has(id))) {
@@ -1165,7 +1220,7 @@ function includeGroupedMembers(ids = []) {
   })
   return [...selected]
 }
-function onMarqueePointerMove(event) {
+function onMarqueePointerMove(event: PointerEvent) {
   const marquee = selectionMarquee.value
   const point = getPointerPointMm(event)
   if (!marquee || !point) {
@@ -1190,7 +1245,7 @@ function stopObjectDrag() {
   window.removeEventListener('pointermove', onObjectPointerMove)
   window.removeEventListener('pointerup', onObjectPointerUp)
 }
-function onObjectLeave(objectId) {
+function onObjectLeave(objectId: string) {
   if (interactionState.value?.objectIds?.includes(objectId)) {
     return
   }
@@ -1198,7 +1253,7 @@ function onObjectLeave(objectId) {
     selectionStore.hoverObjectId = null
   }
 }
-function startObjectDrag(object, event) {
+function startObjectDrag(object: TemplateElement, event: PointerEvent) {
   if (event.button !== 0) {
     return
   }
@@ -1228,13 +1283,10 @@ function startObjectDrag(object, event) {
   if (!objectIds.length) {
     return
   }
-  const startObjects = objectIds.map(id => ({
-    id,
-    x: objectsById.value[id].x,
-    y: objectsById.value[id].y,
-    width: objectsById.value[id].width,
-    height: objectsById.value[id].height,
-  }))
+  const startObjects = objectIds.flatMap((id): ObjectSnapshot[] => {
+    const candidate = objectsById.value[id]
+    return candidate ? [{ id, x: candidate.x, y: candidate.y, width: candidate.width, height: candidate.height }] : []
+  })
   interactionState.value = {
     mode: 'move',
     objectId: object.id,
@@ -1251,7 +1303,7 @@ function startObjectDrag(object, event) {
   window.addEventListener('pointermove', onObjectPointerMove)
   window.addEventListener('pointerup', onObjectPointerUp)
 }
-function startObjectResize(object, handle, event) {
+function startObjectResize(object: TemplateElement, handle: ResizeHandle, event: PointerEvent) {
   if (event.button !== 0) {
     return
   }
@@ -1260,7 +1312,9 @@ function startObjectResize(object, handle, event) {
     return
   }
   const group = currentPageGroups.value.find(candidate => candidate.elementIds?.includes(object.id))
-  const groupObjects = group?.elementIds?.map(id => objectsById.value[id]).filter(Boolean) || []
+  const groupObjects = group?.elementIds
+    ?.map(id => objectsById.value[id])
+    .filter((item): item is TemplateElement => item !== undefined) || []
   const canResizeGroup = groupObjects.length >= 2 && groupObjects.every(item => !item.locked)
   if (canResizeGroup) {
     selectionStore.selectGroup(group)
@@ -1300,14 +1354,14 @@ function startObjectResize(object, handle, event) {
   window.addEventListener('pointermove', onObjectPointerMove)
   window.addEventListener('pointerup', onObjectPointerUp)
 }
-function getObjectBounds(objects = []) {
+function getObjectBounds(objects: readonly ObjectSnapshot[] = []): CanvasRect {
   const left = Math.min(...objects.map(item => item.x))
   const top = Math.min(...objects.map(item => item.y))
   const right = Math.max(...objects.map(item => item.x + item.width))
   const bottom = Math.max(...objects.map(item => item.y + item.height))
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
-function clampResizeEdges(startRect, handle, deltaX, deltaY) {
+function clampResizeEdges(startRect: ResizeInput, handle: ResizeHandle, deltaX: number, deltaY: number): CanvasRect {
   const minWidth = 0.1
   const minHeight = 0.1
   let left = startRect.x
@@ -1334,8 +1388,8 @@ function clampResizeEdges(startRect, handle, deltaX, deltaY) {
     const rawHeight = handle.includes('n') ? startRect.height - deltaY : startRect.height + deltaY
     const widthDeltaRatio = Math.abs(rawWidth - startRect.width) / Math.max(startRect.width, 0.001)
     const heightDeltaRatio = Math.abs(rawHeight - startRect.height) / Math.max(startRect.height, 0.001)
-    let nextWidth
-    let nextHeight
+    let nextWidth: number
+    let nextHeight: number
     if (widthDeltaRatio >= heightDeltaRatio) {
       nextWidth = clamp(rawWidth, widthLowerBound, widthUpperBound)
       nextHeight = nextWidth / aspectRatio
@@ -1386,7 +1440,7 @@ function clampResizeEdges(startRect, handle, deltaX, deltaY) {
     height,
   }
 }
-function onObjectPointerMove(event) {
+function onObjectPointerMove(event: PointerEvent) {
   const drag = interactionState.value
   const point = getPointerPointMm(event)
   if (!drag || !point) {

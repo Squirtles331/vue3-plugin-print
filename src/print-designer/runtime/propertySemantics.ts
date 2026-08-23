@@ -1,31 +1,40 @@
+import type { ElementProperties, ElementStyle, UnknownRecord } from '../types.js'
 import { resolveDataPath } from './dataResolver.js'
 
-function number(value, fallback, min, max) {
+interface MachineCodeOptions {
+  margin: number
+  textMargin: number
+  textFontSize: number
+  displayValue: boolean
+}
+
+function number(value: unknown, fallback: number, min: number, max: number): number {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback
 }
-export function machineCodeOptions(props = {}) {
+export function machineCodeOptions(props: ElementProperties = {}): MachineCodeOptions {
   return {
     margin: number(props.margin, 0, 0, 40),
     textMargin: number(props.textMargin, 2, 0, 40),
     textFontSize: number(props.textFontSize, 10, 6, 72),
+    displayValue: props.displayValue !== false,
   }
 }
-export function imageObjectPosition(style = {}) {
+export function imageObjectPosition(style: ElementStyle = {}): string {
   const value = typeof style.objectPosition === 'string' ? style.objectPosition.trim() : ''
   return value || '50% 50%'
 }
-export function resolveRelativeRecordPath(record, path) {
+export function resolveRelativeRecordPath(record: unknown, path: unknown) {
   if (!path) {
     return { found: false, value: undefined, path: '' }
   }
   return resolveDataPath(record, path)
 }
-export function formatTableValue(value, formatter) {
+export function formatTableValue(value: unknown, formatter: UnknownRecord | undefined): string {
   if (value == null || value === '') {
     return ''
   }
-  if (!formatter || typeof formatter !== 'object') {
+  if (!formatter) {
     return String(value)
   }
   if (formatter.type === 'number') {

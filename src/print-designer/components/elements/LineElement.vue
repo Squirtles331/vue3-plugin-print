@@ -1,16 +1,14 @@
 <script setup lang="ts">
-const props = defineProps({
-  object: {
-    type: Object,
-    required: true,
-  },
-})
+import type { CSSProperties } from 'vue'
+import type { TemplateElement } from '../../types.js'
+
+const props = defineProps<{ object: TemplateElement }>()
 const lineStyle = computed(() => ({
   borderTopWidth: `${props.object.style?.borderWidth ?? 1}px`,
   borderTopStyle: props.object.style?.borderStyle || 'solid',
   borderTopColor: props.object.style?.borderColor || '#172033',
   opacity: Number.isFinite(Number(props.object.style?.opacity)) ? Number(props.object.style.opacity) : 1,
-}))
+}) as CSSProperties)
 </script>
 
 <template>

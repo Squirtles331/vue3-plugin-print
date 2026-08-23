@@ -1,12 +1,8 @@
 <script setup lang="ts">
+import type { TemplateElement } from '../../types.js'
 import { previewPanelStyle } from './elementPreview.js'
 
-const props = defineProps({
-  object: {
-    type: Object,
-    required: true,
-  },
-})
+const props = defineProps<{ object: TemplateElement }>()
 const shapeStyle = computed(() => ({
   ...previewPanelStyle(props.object, 'transparent'),
   borderRadius: '50%',

@@ -101,7 +101,7 @@ export interface TemplateElementStyle extends UnknownRecord {
 export interface TemplateElement extends UnknownRecord {
   id: string
   pageId: string
-  type: string
+  type: PrintElementType
   name: string
   x: number
   y: number

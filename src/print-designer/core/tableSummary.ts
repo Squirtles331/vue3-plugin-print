@@ -1,14 +1,27 @@
-function numberValue(value) {
+type TableSummaryRow = Record<string, unknown>
+interface TableSummary {
+  totalQty: number
+  totalAmount: number
+}
+interface TableSummaryOptions {
+  pageRows?: readonly TableSummaryRow[]
+  totalRows?: readonly TableSummaryRow[]
+}
+
+function isRecord(value: unknown): value is TableSummaryRow {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+function numberValue(value: unknown): number {
   const numeric = Number(value)
   return Number.isFinite(numeric) ? numeric : 0
 }
-export function calculateTableSummary(rows = []) {
-  return (Array.isArray(rows) ? rows : []).reduce((summary, row) => ({
+export function calculateTableSummary(rows: readonly TableSummaryRow[] = []): TableSummary {
+  return rows.reduce<TableSummary>((summary, row) => ({
     totalQty: summary.totalQty + numberValue(row?.qty),
     totalAmount: summary.totalAmount + numberValue(row?.total),
   }), { totalQty: 0, totalAmount: 0 })
 }
-export function digitUppercase(value) {
+export function digitUppercase(value: unknown): string {
   const fraction = ['角', '分']
   const digit = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖']
   const unit = [
@@ -32,8 +45,8 @@ export function digitUppercase(value) {
   }
   return result.replace(/(零.)*零元/, '元').replace(/(零.)+/g, '零').replace(/^整$/, '零元整')
 }
-function authoredCellValue(value) {
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
+function authoredCellValue(value: unknown): string {
+  if (isRecord(value)) {
     if (value.result != null && value.result !== '') {
       return String(value.result)
     }
@@ -46,7 +59,7 @@ function authoredCellValue(value) {
   }
   return value == null ? '' : String(value)
 }
-export function formatTableSummaryCell(value, { pageRows = [], totalRows = pageRows } = {}) {
+export function formatTableSummaryCell(value: unknown, { pageRows = [], totalRows = pageRows }: TableSummaryOptions = {}): string {
   const source = authoredCellValue(value)
   if (!source.includes('{#')) {
     return source

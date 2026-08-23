@@ -1,13 +1,9 @@
 <script setup lang="ts">
+import type { TemplateElement } from '../../types.js'
 import { imageObjectPosition } from '../../runtime/propertySemantics.js'
 import { bindingLabel, previewPanelStyle } from './elementPreview.js'
 
-const props = defineProps({
-  object: {
-    type: Object,
-    required: true,
-  },
-})
+const props = defineProps<{ object: TemplateElement }>()
 const frameStyle = computed(() => previewPanelStyle(props.object, '#f8fafc'))
 const imageStyle = computed(() => ({
   objectFit: props.object.style?.objectFit || 'contain',

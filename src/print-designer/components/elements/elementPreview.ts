@@ -1,13 +1,17 @@
+import type { CSSProperties } from 'vue'
+import type { TemplateElement } from '../../types.js'
 import { mmToCssPx } from '../../editor/measurement.js'
 
-export function previewForeground(object) {
+type PreviewObject = TemplateElement | null | undefined
+
+export function previewForeground(object: PreviewObject): string {
   return object?.style?.color || object?.style?.borderColor || '#172033'
 }
-export function previewBackground(object, fallback = '#ffffff') {
+export function previewBackground(object: PreviewObject, fallback = '#ffffff'): string {
   const background = object?.style?.backgroundColor
-  return background && background !== 'transparent' ? background : fallback
+  return typeof background === 'string' && background !== 'transparent' ? background : fallback
 }
-export function previewPanelStyle(object, fallbackBackground = 'transparent') {
+export function previewPanelStyle(object: PreviewObject, fallbackBackground = 'transparent'): CSSProperties {
   const style = object?.style || {}
   const borderWidth = Math.max(0, Number(style.borderWidth) || 0)
   const padding = Math.max(0, Number(style.padding) || 0)
@@ -26,19 +30,23 @@ export function previewPanelStyle(object, fallbackBackground = 'transparent') {
     opacity: Number.isFinite(opacity) ? opacity : 1,
   }
 }
-export function textStyle(object) {
+export function textStyle(object: PreviewObject): CSSProperties {
   const verticalAlign = object?.style?.verticalAlign || 'top'
   const textAlign = object?.style?.textAlign || 'left'
-  const alignItems = {
+  const alignItems: Record<string, CSSProperties['alignItems']> = {
     top: 'flex-start',
     middle: 'center',
     bottom: 'flex-end',
   }
-  const justifyContent = {
+  const justifyContent: Record<string, CSSProperties['justifyContent']> = {
     left: 'flex-start',
     center: 'center',
     right: 'flex-end',
   }
+  const writingMode = object?.props?.writingMode
+  const normalizedWritingMode: CSSProperties['writingMode'] = writingMode === 'vertical-rl' || writingMode === 'vertical-lr' || writingMode === 'sideways-rl' || writingMode === 'sideways-lr'
+    ? writingMode
+    : 'horizontal-tb'
   return {
     ...previewPanelStyle(object, 'transparent'),
     display: 'flex',
@@ -54,27 +62,27 @@ export function textStyle(object) {
     lineHeight: object?.style?.lineHeight || 1.4,
     letterSpacing: `${object?.style?.letterSpacing || 0}px`,
     whiteSpace: object?.props?.whiteSpace || 'pre-wrap',
-    writingMode: object?.props?.writingMode || 'horizontal-tb',
+    writingMode: normalizedWritingMode,
     overflow: object?.props?.autoHeight ? 'visible' : 'hidden',
   }
 }
-export function textPreviewValue(object, emptyValue = '输入文本') {
+export function textPreviewValue(object: PreviewObject, emptyValue = '输入文本'): string {
   if (object?.variable) {
     const sampleValue = object?.props?.sampleValue
     return sampleValue != null && String(sampleValue).trim() !== '' ? String(sampleValue) : `{{${object.variable}}}`
   }
   return object?.content != null && String(object.content).trim() !== '' ? String(object.content) : emptyValue
 }
-export function encodedPreviewValue(object, emptyValue = '未配置编码') {
+export function encodedPreviewValue(object: PreviewObject, emptyValue = '未配置编码'): string {
   if (object?.variable) {
     return `{{${object.variable}}}`
   }
   return object?.content != null && String(object.content).trim() !== '' ? String(object.content) : emptyValue
 }
-export function bindingLabel(object) {
+export function bindingLabel(object: PreviewObject): string {
   return object?.variable ? `{{${object.variable}}}` : ''
 }
-export function hashPreviewSeed(value) {
+export function hashPreviewSeed(value: unknown): number {
   const source = String(value || '')
   let hash = 2166136261
   for (let index = 0; index < source.length; index += 1) {
@@ -83,7 +91,7 @@ export function hashPreviewSeed(value) {
   }
   return hash >>> 0
 }
-export function pageNumberValue(object) {
+export function pageNumberValue(object: PreviewObject): string {
   const current = String(object?.content || '1')
   const format = object?.props?.format || '1'
   const totalPages = String(Math.max(1, Number(object?.props?.totalPages) || 1))
@@ -97,14 +105,17 @@ export function pageNumberValue(object) {
     return `第 ${current} 页 / 共 ${totalPages} 页`
   return current
 }
-export function hasBlankTableHeaders(object) {
+export function hasBlankTableHeaders(object: PreviewObject): boolean {
   if (object?.props?.blankHeaders === true) {
     return true
   }
   const columns = object?.props?.columns
   return Array.isArray(columns) && columns.length > 0 && columns.every((column, index) => {
-    const key = String(column?.key || `field${index + 1}`)
-    const title = typeof column?.title === 'string' ? column.title.trim() : ''
+    const record = column !== null && typeof column === 'object' && !Array.isArray(column)
+      ? column as Record<string, unknown>
+      : null
+    const key = String(record?.key || `field${index + 1}`)
+    const title = typeof record?.title === 'string' ? record.title.trim() : ''
     return key === `field${index + 1}` && (!title || title === key || /^列\s*\d+$/.test(title))
   })
 }

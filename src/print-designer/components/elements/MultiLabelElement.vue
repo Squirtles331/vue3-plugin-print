@@ -1,14 +1,11 @@
 <script setup lang="ts">
+import type { CSSProperties } from 'vue'
+import type { TemplateElement } from '../../types.js'
 import { mmToCssPx } from '../../editor/measurement.js'
 import { resolveRelativeRecordPath } from '../../runtime/propertySemantics.js'
 import { previewForeground } from './elementPreview.js'
 
-const props = defineProps({
-  object: {
-    type: Object,
-    required: true,
-  },
-})
+const props = defineProps<{ object: TemplateElement }>()
 const config = computed(() => ({
   rows: Math.max(1, Number(props.object.props?.rows) || 1),
   cols: Math.max(1, Number(props.object.props?.cols) || 1),
@@ -35,7 +32,7 @@ const cells = computed(() => {
       secondary: props.object.props?.secondaryPath || '',
       tertiary: props.object.props?.tertiaryPath || '',
     }
-    const getValue = (path) => {
+    const getValue = (path: string): string => {
       if (item && typeof item === 'object') {
         const result = resolveRelativeRecordPath(item, path)
         if (result.found && result.value != null)
@@ -56,7 +53,7 @@ const cells = computed(() => {
     }
   })
 })
-function cellStyle(cell) {
+function cellStyle(cell: { row: number, column: number }): CSSProperties {
   const style = props.object.style || {}
   const borderWidth = Math.max(0, Number(style.borderWidth) || 0)
   const padding = Math.max(0, Number(props.object.props?.cellPadding ?? style.padding) || 0)
