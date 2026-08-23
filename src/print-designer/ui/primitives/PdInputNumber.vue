@@ -1,15 +1,21 @@
 <script setup lang="ts">
-const props = defineProps({
-  modelValue: { type: [Number, String], default: 0 },
-  min: { type: Number, default: undefined },
-  max: { type: Number, default: undefined },
-  step: { type: Number, default: 1 },
-  precision: { type: Number, default: undefined },
-  controlsPosition: { type: String, default: '' },
-  size: { type: String, default: 'default' },
-  disabled: { type: Boolean, default: false },
+const props = withDefaults(defineProps<{
+  modelValue?: number | string
+  min?: number | undefined
+  max?: number | undefined
+  step?: number
+  precision?: number | undefined
+  controlsPosition?: string
+  size?: string
+  disabled?: boolean
+}>(), {
+  modelValue: 0,
+  step: 1,
+  controlsPosition: '',
+  size: 'default',
+  disabled: false,
 })
-const emit = defineEmits(['update:modelValue', 'change'])
+const emit = defineEmits<{ 'update:modelValue': [value: number], 'change': [value: number] }>()
 const inputClass = computed(() => ['pd-input-number', `pd-input-number--${props.size}`])
 function normalizeValue(value: unknown): number {
   let next = Number(value)

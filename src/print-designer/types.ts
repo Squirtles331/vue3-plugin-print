@@ -11,7 +11,7 @@ export function isRecord(value: unknown): value is UnknownRecord {
 }
 export type PrintElementType = 'text' | 'image' | 'table' | 'barcode' | 'qrcode' | 'pageNumber' | 'line' | 'rect' | 'circle' | 'multiLabel'
 
-export type ElementStyle = CSSProperties & Record<string, unknown>
+export type ElementStyle = CSSProperties & Record<string, string | number | undefined>
 
 export interface ElementProperties extends UnknownRecord {
   autoHeight?: boolean

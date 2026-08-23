@@ -61,7 +61,7 @@ function applyPreset(preset: unknown): void {
   runTextCommand(createApplyTextPresetCommand(documentStore, object.id, preset))
 }
 function setStyleValue(key: string, value: unknown): void {
-  if (!selectedTypographyObject.value) {
+  if (!selectedTypographyObject.value || typeof value !== 'string' && typeof value !== 'number') {
     return
   }
   const patch: ElementStyle = {}

@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue'
 import type { InspectorField, InspectorFieldControl, InspectorSection } from '../../core/elementInspectorSchemas'
 import type { ElementPropertyCapability, ElementPropertySource } from '../../core/propertyCapabilities.js'
 import type { TableCellStyle, TableCellStyleKey, TableColumn, TableRow, TableSection } from '../../core/tableModel.js'
-import type { ElementProperties, PrintElementType, TemplateElement, UnknownRecord } from '../../types.js'
+import type { ElementProperties, ElementStyle, PrintElementType, TemplateElement, UnknownRecord } from '../../types.js'
 import type { UpdateObjectPropsCommand } from '../commands/documentCommands.js'
 import type { LayerAction } from '../commands/layoutCommands.js'
 import type { ObjectPatch } from '../stores/documentStore'
@@ -39,10 +40,9 @@ const { selectedIds, tableSelection } = storeToRefs(selectionStore)
 type TableEditorKey = 'columns' | 'sampleData' | 'footerData' | 'transform'
 type DimensionKey = 'width' | 'height'
 type MultipleRootKey = 'height' | 'locked' | 'printable' | 'visible' | 'width' | 'x' | 'y'
-type TableColumnProperty = 'align' | 'key' | 'title' | 'width'
-type TableFormatterKey = 'currency' | 'locale' | 'type'
+type TableColumnProperty = 'align' | 'key' | 'title' | 'valuePath' | 'width'
+type TableFormatterKey = 'currency' | 'decimals' | 'locale' | 'symbol' | 'type'
 type EditorHintKey = 'omitRows' | 'rowCount'
-type PropertyAction = LayerAction | 'deleteElement' | 'saveAsTemplate'
 interface FieldDescriptor {
   source: ElementPropertySource
   key: string
@@ -92,7 +92,7 @@ const TABLE_BORDER_STYLE_OPTIONS = [
   { label: '点线', value: 'dotted' },
   { label: '双线', value: 'double' },
 ]
-const STRUCTURED_FIELD_CONTROLS = new Set([
+const STRUCTURED_FIELD_CONTROLS = new Set<InspectorFieldControl>([
   FIELD_CONTROL.TABLE_COLUMNS,
   FIELD_CONTROL.TABLE_SAMPLE_ROWS,
   FIELD_CONTROL.TABLE_FOOTER,
@@ -137,9 +137,10 @@ function multipleRootValue(key: MultipleRootKey, fallback: number): number {
     ? Number(values[0])
     : fallback
 }
-function multipleStyleValue(key: string, fallback: string | number): unknown {
+function multipleStyleValue(key: string, fallback: string | number): string | number {
   const values = multipleSelectedObjects.value.map(object => object.style?.[key])
-  return values.length && values.every(value => value === values[0]) && values[0] != null ? values[0] : fallback
+  const value = values[0]
+  return values.length > 0 && values.every(item => item === value) && (typeof value === 'string' || typeof value === 'number') ? value : fallback
 }
 function setMultipleRootValue(key: MultipleRootKey, value: unknown): void {
   const patches = multipleSelectedObjects.value
@@ -159,9 +160,15 @@ function setMultipleRootValue(key: MultipleRootKey, value: unknown): void {
   }
 }
 function setMultipleStyleValue(key: string, value: unknown): void {
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    return
+  }
   const patches = multipleSelectedObjects.value
     .filter(object => !object.locked)
-    .map(object => ({ id: object.id, patch: { style: { ...(object.style || {}), [key]: value } } }))
+    .map((object) => {
+      const style: ElementStyle = { ...object.style, [key]: value }
+      return { id: object.id, patch: { style } }
+    })
   const command = createPatchTransactionCommand(documentStore, `Update ${key} for selection`, patches)
   if (command) {
     executeEditorCommand(historyStore, command)
@@ -191,7 +198,7 @@ const propertyCapabilities = computed(() => getElementPropertyCapabilities(selec
 const activeSections = computed(() => enrichSections(normalizeSections(activeTabSchema.value?.sections || []), propertyCapabilities.value))
 const fieldErrors = ref<Record<string, string>>({})
 const propertyEditSession = ref<PropertyEditSession | null>(null)
-let propertyEditTimer: number | undefined
+let propertyEditTimer: ReturnType<typeof setTimeout> | undefined
 const tableEditorDrafts = ref<Record<TableEditorKey, string>>({
   columns: '',
   sampleData: '',
@@ -220,7 +227,10 @@ watch(tabs, (nextTabs) => {
   }
   const hasCurrent = nextTabs.some(tab => tab.key === activeTab.value)
   if (!hasCurrent) {
-    activeTab.value = nextTabs[0].key
+    const firstTab = nextTabs[0]
+    if (firstTab) {
+      activeTab.value = firstTab.key
+    }
   }
 }, { immediate: true })
 watch(() => selectedObject.value?.id, () => {
@@ -776,7 +786,7 @@ function imageFieldPlaceholder(field: FieldDescriptor): string {
   }
   return ''
 }
-function setImageInputRef(key: string, element: Element | null): void {
+function setImageInputRef(key: string, element: Element | ComponentPublicInstance | null): void {
   if (!key) {
     return
   }
@@ -886,12 +896,12 @@ function colorFieldValue(field: FieldDescriptor): string {
   }
   return '#000000'
 }
-function selectFieldValue(field: FieldDescriptor): unknown {
+function selectFieldValue(field: FieldDescriptor): string | number | boolean {
   const value = getFieldValue(field)
-  if (value != null && value !== '') {
+  if ((typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') && value !== '') {
     return value
   }
-  return field.options?.[0]?.value
+  return field.options?.[0]?.value ?? ''
 }
 function textareaRows(field: FieldDescriptor): number {
   if (field.rows) {
@@ -899,10 +909,13 @@ function textareaRows(field: FieldDescriptor): number {
   }
   return field.key === 'customScript' ? 8 : 4
 }
-function tableEditorDraft(key: TableEditorKey): string {
-  return tableEditorDrafts.value[key] ?? ''
+function tableEditorDraft(key: TableEditorKey | ''): string {
+  return key ? tableEditorDrafts.value[key] : ''
 }
-function updateTableEditorDraft(key: TableEditorKey, value: unknown): void {
+function updateTableEditorDraft(key: TableEditorKey | '', value: unknown): void {
+  if (!key) {
+    return
+  }
   tableEditorDrafts.value = {
     ...tableEditorDrafts.value,
     [key]: value == null ? '' : String(value),
@@ -1115,12 +1128,12 @@ function setTableObjectProps(patch: Partial<ElementProperties>): void {
     return
   }
   for (const [key, value] of Object.entries(patch || {})) {
-    const field = { source: 'props', key }
+    const field: FieldDescriptor = { source: 'props', key }
     if (!validateFieldChange(field, value)) {
       return
     }
   }
-  const field = { source: 'props', key: Object.keys(patch || {})[0] || 'columns' }
+  const field: FieldDescriptor = { source: 'props', key: Object.keys(patch || {})[0] || 'columns' }
   updateSelectedObject(field, {
     props: {
       ...(selectedObject.value.props || {}),
@@ -1131,7 +1144,7 @@ function setTableObjectProps(patch: Partial<ElementProperties>): void {
 function selectedTableRows(section: TableSection | SelectionSection = selectedTableSection.value): TableRow[] {
   const key = section === 'footer' ? 'footerData' : 'sampleData'
   const rows = selectedObject.value?.props?.[key]
-  return Array.isArray(rows) ? rows : []
+  return Array.isArray(rows) ? rows.filter(isRecord) : []
 }
 function tableSelectionCell(): unknown {
   const selection = selectedTableCells.value[0]
@@ -1170,13 +1183,17 @@ function setSelectedFooterSummary(enabled: boolean): void {
   let rows = selectedTableRows('footer')
   selectedTableCells.value.forEach((selection) => {
     rows = updateTableCellValue(rows, selectedObject.value?.props?.columns, selection.rowIndex, selection.colField, tableCellTextValue(rows?.[selection.rowIndex]?.[selection.colField]))
-    const cell = toTableCellDescriptor(rows[selection.rowIndex][selection.colField])
+    const row = rows[selection.rowIndex]
+    if (!row) {
+      return
+    }
+    const cell = toTableCellDescriptor(row[selection.colField])
     if (enabled) {
-      rows[selection.rowIndex][selection.colField] = { ...cell, field: selection.colField }
+      row[selection.colField] = { ...cell, field: selection.colField }
       return
     }
     delete cell.field
-    rows[selection.rowIndex][selection.colField] = Object.keys(cell).length === 1 && Object.hasOwn(cell, 'value') ? cell.value : cell
+    row[selection.colField] = Object.keys(cell).length === 1 && Object.hasOwn(cell, 'value') ? cell.value : cell
   })
   commitTableOperation({ footerData: rows }, '设置表脚汇总字段')
 }
@@ -1255,7 +1272,7 @@ function removeSelectedTableRows(): void {
   })
   if (changed) {
     selectionStore.clearTableSelection(selectedObject.value?.id)
-    commitTableOperation({ [key]: rows, rowHeights }, '删除表格行')
+    commitTableOperation({ [key]: rows, ...(rowHeights ? { rowHeights } : {}) }, '删除表格行')
   }
 }
 function insertSelectedTableColumn(): void {
@@ -1322,6 +1339,16 @@ function tableColumnsValue(field: FieldDescriptor): TableColumn[] {
     return []
   }
   return columns.map((column, index) => normalizeTableColumn(column, index))
+}
+function tableColumnFormatterType(column: TableColumn): string {
+  return typeof column.formatter?.type === 'string' ? column.formatter.type : ''
+}
+function tableColumnFormatterDecimals(column: TableColumn): number {
+  const value = Number(column.formatter?.decimals)
+  return Number.isFinite(value) ? value : 0
+}
+function tableColumnFormatterSymbol(column: TableColumn): string {
+  return typeof column.formatter?.symbol === 'string' ? column.formatter.symbol : ''
 }
 function setTableColumns(field: FieldDescriptor, columns: TableColumn[]): void {
   setTableObjectProps({
@@ -1425,7 +1452,7 @@ function updateTableColumn(field: FieldDescriptor, index: number, prop: TableCol
       return
     }
     const renamed = renameTableColumnPatch(columns, selectedObject.value?.props?.sampleData, selectedObject.value?.props?.footerData, index, String(nextValue), nextColumn.title)
-    if ('error' in renamed) {
+    if (renamed && 'error' in renamed) {
       PdMessage.error(renamed.error)
       return
     }
@@ -1769,7 +1796,7 @@ function setRootValue(key: string, value: unknown): void {
   if (!selectedObject.value) {
     return
   }
-  const field = { source: 'root', key }
+  const field: FieldDescriptor = { source: 'root', key }
   if (!validateFieldChange(field, value)) {
     return
   }
@@ -1791,11 +1818,15 @@ function setFieldValue(field: FieldDescriptor, value: unknown): void {
     return
   }
   if (field.source === 'style') {
+    if (typeof normalizedValue !== 'string' && typeof normalizedValue !== 'number') {
+      return
+    }
+    const style: ElementStyle = {
+      ...selectedObject.value.style,
+      [field.key]: normalizedValue,
+    }
     updateSelectedObject(field, {
-      style: {
-        ...(selectedObject.value.style || {}),
-        [field.key]: normalizedValue,
-      },
+      style,
     })
     return
   }
@@ -1826,15 +1857,19 @@ function setFieldValue(field: FieldDescriptor, value: unknown): void {
     return
   }
   if (field.source === 'editorHints') {
+    const currentHints = selectedObject.value.editorHints || { omitRows: false, rowCount: 1 }
+    const editorHints = field.key === 'omitRows'
+      ? { ...currentHints, omitRows: Boolean(normalizedValue) }
+      : field.key === 'rowCount'
+        ? { ...currentHints, rowCount: Math.max(1, Number(normalizedValue) || 1) }
+        : currentHints
     updateSelectedObject(field, {
-      editorHints: {
-        ...(selectedObject.value.editorHints || {}),
-        [field.key]: normalizedValue,
-      },
+      editorHints,
     })
   }
 }
-async function runFieldAction(action: PropertyAction): Promise<void> {
+async function runFieldAction(value: string | number): Promise<void> {
+  const action = String(value)
   if (!selectedObject.value) {
     return
   }
@@ -2860,17 +2895,17 @@ onBeforeUnmount(() => {
                       <label class="element-properties-panel__field">
                         <span>格式化</span>
                         <PdSelect
-                          :model-value="column.formatter?.type || ''"
+                          :model-value="tableColumnFormatterType(column)"
                           @change="updateTableColumnFormatter(field, index, 'type', $event)"
                         >
                           <PdOption v-for="option in TABLE_FORMATTER_OPTIONS" :key="option.value" :label="option.label" :value="option.value" />
                         </PdSelect>
                       </label>
 
-                      <label v-if="column.formatter?.type === 'number' || column.formatter?.type === 'currency'" class="element-properties-panel__field">
+                      <label v-if="tableColumnFormatterType(column) === 'number' || tableColumnFormatterType(column) === 'currency'" class="element-properties-panel__field">
                         <span>小数位</span>
                         <PdInputNumber
-                          :model-value="Number(column.formatter?.decimals) || 0"
+                          :model-value="tableColumnFormatterDecimals(column)"
                           :min="0"
                           :max="8"
                           controls-position="right"
@@ -2878,10 +2913,10 @@ onBeforeUnmount(() => {
                         />
                       </label>
 
-                      <label v-if="column.formatter?.type === 'currency'" class="element-properties-panel__field">
+                      <label v-if="tableColumnFormatterType(column) === 'currency'" class="element-properties-panel__field">
                         <span>货币符号</span>
                         <PdInput
-                          :model-value="column.formatter?.symbol || ''"
+                          :model-value="tableColumnFormatterSymbol(column)"
                           @input="updateTableColumnFormatter(field, index, 'symbol', $event)"
                         />
                       </label>
