@@ -4,10 +4,13 @@ import DesignerRuler from '../../components/layout/DesignerRuler.vue'
 import { ElementType } from '../../core/constants.js'
 import { createElement } from '../../core/elementFactory.js'
 import { buildTableInsertOverrides } from '../../core/tableInsertBuilder.js'
+import type { PaletteDragItem } from '../stores/dragStore'
+import type { GuideOrientation, GuideRef } from '../stores/viewportStore'
 import { createAddObjectCommand } from '../commands/documentCommands.js'
 import { executeEditorCommand } from '../commands/executeCommand'
 import { createAddGuideCommand, createMoveGuideCommand, createRemoveGuideCommand } from '../commands/guideCommands'
 import CreateTableDialog from '../components/CreateTableDialog.vue'
+import type { CreateTableResult } from '../components/CreateTableDialog.vue'
 import { useEditorDocumentStore } from '../stores/documentStore'
 import { useEditorDragStore } from '../stores/dragStore'
 import { useEditorHistoryStore } from '../stores/historyStore'
@@ -23,13 +26,19 @@ const dragStore = useEditorDragStore()
 const { zoom, zoomAnchor, scrollLeft, scrollTop, viewportWidth, viewportHeight, guidesVisible, horizontalGuides, verticalGuides, hoveredGuide, activeGuide, draggingGuide, activeGuideDraft } = storeToRefs(viewportStore)
 const { currentPage, unit, pageWidthMm, pageHeightMm, pageWidthPx, pageHeightPx, marginTopMm, marginRightMm, marginBottomMm, marginLeftMm } = storeToRefs(documentStore)
 const { requestedPaletteInsert } = storeToRefs(dragStore)
-const viewportRef = ref(null)
-const canvasViewportRef = ref(null)
+type CanvasViewportInstance = NonNullable<InstanceType<typeof DesignerCanvasViewport>>
+interface CanvasPoint { x: number, y: number }
+interface DocumentPoint { localX: number, localY: number, documentX: number, documentY: number, insidePage: boolean }
+interface PendingTableInsert extends CanvasPoint { pageId: string }
+interface GuideDraftPosition { position: number, displayPosition: number, visible: boolean }
+interface GuideEditPayload extends GuideRef { event: PointerEvent }
+const viewportRef = ref<HTMLElement | null>(null)
+const canvasViewportRef = ref<CanvasViewportInstance | null>(null)
 const paperOffsetLeft = ref(0)
 const paperOffsetTop = ref(0)
-const pendingTableInsert = ref(null)
+const pendingTableInsert = ref<PendingTableInsert | null>(null)
 const tableDialogVisible = ref(false)
-let viewportResizeObserver = null
+let viewportResizeObserver: ResizeObserver | null = null
 let clickInsertOffset = 0
 const scaledPaperWidth = computed(() => Math.round(pageWidthPx.value * zoom.value))
 const scaledPaperHeight = computed(() => Math.round(pageHeightPx.value * zoom.value))
@@ -55,19 +64,21 @@ const renderedVerticalGuides = computed(() => {
   if (!guidesVisible.value) {
     return []
   }
-  if (draggingGuide.value?.orientation !== 'vertical' || draggingGuide.value.sourcePosition === null) {
+  const drag = draggingGuide.value
+  if (drag?.orientation !== 'vertical' || drag.sourcePosition === null) {
     return visibleVerticalGuides.value
   }
-  return visibleVerticalGuides.value.filter(guide => guide !== draggingGuide.value.sourcePosition)
+  return visibleVerticalGuides.value.filter(guide => guide !== drag.sourcePosition)
 })
 const renderedHorizontalGuides = computed(() => {
   if (!guidesVisible.value) {
     return []
   }
-  if (draggingGuide.value?.orientation !== 'horizontal' || draggingGuide.value.sourcePosition === null) {
+  const drag = draggingGuide.value
+  if (drag?.orientation !== 'horizontal' || drag.sourcePosition === null) {
     return visibleHorizontalGuides.value
   }
-  return visibleHorizontalGuides.value.filter(guide => guide !== draggingGuide.value.sourcePosition)
+  return visibleHorizontalGuides.value.filter(guide => guide !== drag.sourcePosition)
 })
 const visibleGuideFeedback = computed(() => {
   if (!guidesVisible.value || !visibleGuideDraft.value) {
@@ -103,10 +114,10 @@ const guideFeedbackStyle = computed(() => {
     top: `${guideToViewportY(guide.position)}px`,
   }
 })
-function getPageStackShellElement() {
+function getPageStackShellElement(): HTMLElement | null {
   return canvasViewportRef.value?.getPageStackShellElement?.() || null
 }
-function getViewportLocalPoint(event) {
+function getViewportLocalPoint(event: MouseEvent): CanvasPoint | null {
   const viewport = viewportRef.value
   if (!viewport) {
     return null
@@ -117,7 +128,7 @@ function getViewportLocalPoint(event) {
     y: event.clientY - viewportRect.top,
   }
 }
-function getDocumentPoint(event) {
+function getDocumentPoint(event: MouseEvent): DocumentPoint | null {
   const localPoint = getViewportLocalPoint(event)
   if (!localPoint) {
     return null
@@ -133,13 +144,13 @@ function getDocumentPoint(event) {
     insidePage,
   }
 }
-function roundMm(value) {
+function roundMm(value: number): number {
   return Number.isFinite(value) ? +value.toFixed(2) : 0
 }
-function clamp(value, min, max) {
+function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
-function clampSafeInsertPosition(position, size, pageSize, startMargin, endMargin) {
+function clampSafeInsertPosition(position: number, size: number, pageSize: number, startMargin: number, endMargin: number): number {
   if (viewportStore.allowOverflowDrag) {
     return roundMm(position)
   }
@@ -147,7 +158,7 @@ function clampSafeInsertPosition(position, size, pageSize, startMargin, endMargi
   const max = Math.max(min, Number(pageSize) - (Number(endMargin) || 0) - Number(size))
   return clamp(roundMm(position), min, max)
 }
-function defaultInsertPoint(item) {
+function defaultInsertPoint(item: PaletteDragItem): CanvasPoint {
   const preview = createElement(item.type, { pageId: currentPage.value?.id || 'page-1' })
   const offset = (clickInsertOffset++ % 6) * 4
   return {
@@ -155,7 +166,7 @@ function defaultInsertPoint(item) {
     y: clampSafeInsertPosition((Number(marginTopMm.value) || 0) + 8 + offset, preview.height, pageHeightMm.value, marginTopMm.value, marginBottomMm.value),
   }
 }
-function insertPaletteItem(payload, point) {
+function insertPaletteItem(payload: PaletteDragItem, point: CanvasPoint): boolean {
   if (!payload?.type || !point) {
     return false
   }
@@ -174,16 +185,16 @@ function insertPaletteItem(payload, point) {
   selectionStore.hoverObjectId = null
   return true
 }
-function guideToViewportX(position) {
+function guideToViewportX(position: number): number {
   return Math.round(projection.value.documentToScreenX(position || 0))
 }
-function guideToViewportY(position) {
+function guideToViewportY(position: number): number {
   return Math.round(projection.value.documentToScreenY(position || 0))
 }
-function isSameGuide(guideRef, orientation, position) {
+function isSameGuide(guideRef: GuideRef | null, orientation: GuideOrientation, position: number): boolean {
   return guideRef?.orientation === orientation && guideRef?.position === position
 }
-function guideClasses(orientation, position) {
+function guideClasses(orientation: GuideOrientation, position: number): Record<string, boolean> {
   return {
     'is-hovered': isSameGuide(visibleHoveredGuide.value, orientation, position),
     'is-active': isSameGuide(visibleActiveGuide.value, orientation, position),
@@ -201,15 +212,15 @@ function updateViewportMetrics() {
   paperOffsetLeft.value = Math.round(paperRect.left - viewportRect.left + viewport.scrollLeft)
   paperOffsetTop.value = Math.round(paperRect.top - viewportRect.top + viewport.scrollTop)
 }
-function clampViewportScrollLeft(viewport, value) {
+function clampViewportScrollLeft(viewport: HTMLElement, value: number): number {
   const maxScrollLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth)
   return Math.min(maxScrollLeft, Math.max(0, Math.round(value)))
 }
-function clampViewportScrollTop(viewport, value) {
+function clampViewportScrollTop(viewport: HTMLElement, value: number): number {
   const maxScrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight)
   return Math.min(maxScrollTop, Math.max(0, Math.round(value)))
 }
-function applyViewportScroll(left, top) {
+function applyViewportScroll(left: number, top: number): void {
   const viewport = viewportRef.value
   if (!viewport) {
     return
@@ -241,11 +252,15 @@ function resolveZoomAnchorPoint() {
     localY: Math.min(viewport.clientHeight, Math.max(0, anchor.clientY - viewportRect.top)),
   }
 }
-function onViewportScroll(event) {
-  viewportStore.setScroll(event.target.scrollLeft, event.target.scrollTop)
+function onViewportScroll(event: Event): void {
+  const viewport = event.currentTarget
+  if (!(viewport instanceof HTMLElement)) {
+    return
+  }
+  viewportStore.setScroll(viewport.scrollLeft, viewport.scrollTop)
   updateViewportMetrics()
 }
-function onViewportPointerDown(event) {
+function onViewportPointerDown(event: PointerEvent): void {
   const target = event.target
   if (!(target instanceof Element)) {
     selectionStore.clearSelection()
@@ -260,7 +275,7 @@ function onViewportPointerDown(event) {
   selectionStore.clearSelection()
   selectionStore.hoverObjectId = null
 }
-function onViewportDragOver(event) {
+function onViewportDragOver(event: DragEvent): void {
   if (!dragStore.isPaletteDragging) {
     return
   }
@@ -270,7 +285,7 @@ function onViewportDragOver(event) {
   }
   syncPointerCoordinate(event)
 }
-function onViewportDrop(event) {
+function onViewportDrop(event: DragEvent): void {
   const payload = dragStore.activePaletteItem
   if (!payload) {
     return
@@ -291,7 +306,7 @@ function cancelTableInsert() {
   tableDialogVisible.value = false
   viewportStore.clearCoordinateReadout()
 }
-function confirmTableInsert(config) {
+function confirmTableInsert(config: CreateTableResult): void {
   const pendingInsert = pendingTableInsert.value
   if (!pendingInsert) {
     cancelTableInsert()
@@ -311,7 +326,7 @@ function confirmTableInsert(config) {
   pendingTableInsert.value = null
   viewportStore.setPointerCoordinate(nextObject.x, nextObject.y, true)
 }
-function syncPointerCoordinate(event) {
+function syncPointerCoordinate(event: PointerEvent | DragEvent): void {
   const point = getDocumentPoint(event)
   if (!point || !point.insidePage) {
     viewportStore.clearCoordinateReadout()
@@ -319,7 +334,7 @@ function syncPointerCoordinate(event) {
   }
   viewportStore.setPointerCoordinate(point.documentX, point.documentY, true)
 }
-function onViewportPointerMove(event) {
+function onViewportPointerMove(event: PointerEvent): void {
   if (activeGuideDraft.value) {
     return
   }
@@ -362,7 +377,7 @@ watch(requestedPaletteInsert, (request) => {
   insertPaletteItem(request.item, defaultInsertPoint(request.item))
   dragStore.consumePaletteInsert(request.id)
 })
-function getGuideDraft(event, orientation) {
+function getGuideDraft(event: PointerEvent, orientation: GuideOrientation): GuideDraftPosition | null {
   const point = getDocumentPoint(event)
   if (!point) {
     return null
@@ -376,7 +391,7 @@ function getGuideDraft(event, orientation) {
     visible: documentPosition >= 0 && documentPosition <= pageEnd,
   }
 }
-function syncDraftPosition(event) {
+function syncDraftPosition(event: PointerEvent): void {
   if (!activeGuideDraft.value) {
     return
   }
@@ -389,14 +404,14 @@ function syncDraftPosition(event) {
   viewportStore.updateGuideDraft(draft.position, draft.visible, draft.displayPosition)
   viewportStore.setGuideCoordinate(activeGuideDraft.value.orientation, draft.position, draft.visible)
 }
-function onGuidePointerMove(event) {
+function onGuidePointerMove(event: PointerEvent): void {
   syncDraftPosition(event)
 }
 function stopGuideDrag() {
   window.removeEventListener('pointermove', onGuidePointerMove)
   window.removeEventListener('pointerup', onGuidePointerUp)
 }
-function onGuidePointerUp(event) {
+function onGuidePointerUp(event: PointerEvent): void {
   syncDraftPosition(event)
   const draft = activeGuideDraft.value
   const drag = draggingGuide.value
@@ -429,7 +444,7 @@ function onGuidePointerUp(event) {
   syncPointerCoordinate(event)
   stopGuideDrag()
 }
-function startGuideDrag(orientation, event, sourcePosition = null) {
+function startGuideDrag(orientation: GuideOrientation, event: PointerEvent, sourcePosition: number | null = null): void {
   if (event.button !== 0) {
     return
   }
@@ -440,13 +455,10 @@ function startGuideDrag(orientation, event, sourcePosition = null) {
   window.addEventListener('pointermove', onGuidePointerMove)
   window.addEventListener('pointerup', onGuidePointerUp)
 }
-function onGuideEditStart(payload) {
-  if (!payload?.event) {
-    return
-  }
+function onGuideEditStart(payload: GuideEditPayload): void {
   startGuideDrag(payload.orientation, payload.event, payload.position)
 }
-function onGuideHover(guide = null) {
+function onGuideHover(guide: GuideRef | null = null): void {
   if (draggingGuide.value) {
     return
   }

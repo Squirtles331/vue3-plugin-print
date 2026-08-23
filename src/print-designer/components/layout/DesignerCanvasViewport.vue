@@ -27,7 +27,7 @@ const props = defineProps({
     default: 1,
   },
 })
-const paperShellRef = ref(null)
+const paperShellRef = ref<HTMLElement | null>(null)
 const paperShellStyle = computed(() => ({
   width: `${props.scaledPaperWidth}px`,
   minHeight: `${props.scaledPaperHeight}px`,
@@ -38,7 +38,7 @@ const pageStackStyle = computed(() => ({
   transform: `scale(${props.zoom})`,
   transformOrigin: 'top left',
 }))
-function getPageStackShellElement() {
+function getPageStackShellElement(): HTMLElement | null {
   return paperShellRef.value
 }
 defineExpose({

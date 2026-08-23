@@ -13,7 +13,7 @@ const props = defineProps({
     default: false,
   },
 })
-interface CreateTableResult { mode: TableInsertMode, columnCount: number, rowCount: number }
+export interface CreateTableResult { mode: TableInsertMode, columnCount: number, rowCount: number }
 const emit = defineEmits<{ confirm: [result: CreateTableResult], cancel: [] }>()
 const mode = ref<TableInsertMode>(DEFAULT_TABLE_INSERT_MODE)
 const columnCount = ref(DEFAULT_TABLE_INSERT_COLUMN_COUNT)

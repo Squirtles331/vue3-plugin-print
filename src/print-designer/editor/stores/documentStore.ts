@@ -46,7 +46,7 @@ export const useEditorDocumentStore = defineStore('printDesignerDocument', () =>
   const templateId = ref(initialDocument.id)
   const documentName = ref(initialDocument.meta.name)
   const saveStatus = ref('未保存')
-  const unit = ref('mm')
+  const unit = ref<'mm'>('mm')
   const palette = shallowRef(paletteItems)
   const pages = ref<EditorPageState[]>(pageCards.map(page => ({ ...page, groups: [] })))
   const variables = ref<string[]>([])

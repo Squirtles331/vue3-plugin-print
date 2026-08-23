@@ -6,9 +6,11 @@ const ZOOM_STEP = 0.1
 export type GuideOrientation = 'horizontal' | 'vertical'
 interface ZoomAnchor { mode: 'center' | 'pointer', clientX: number, clientY: number, token: number }
 type ZoomAnchorInput = Partial<Omit<ZoomAnchor, 'token'>>
-interface GuideRef { orientation: GuideOrientation, position: number }
+export interface GuideRef { orientation: GuideOrientation, position: number }
 type GuideDraft = GuideRef & { displayPosition: number, visible: boolean, mode: 'create' | 'edit' }
-interface GuideDrag { orientation: GuideOrientation, sourcePosition: number | null, mode: 'create' | 'edit' }
+type GuideDrag =
+  | { orientation: GuideOrientation, sourcePosition: null, mode: 'create' }
+  | { orientation: GuideOrientation, sourcePosition: number, mode: 'edit' }
 interface CoordinateReadout { source: 'idle' | 'pointer' | 'guide', x: number | null, y: number | null, insidePage: boolean, guideOrientation: GuideOrientation | null, guidePosition: number | null }
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, +value.toFixed(2)))
@@ -132,11 +134,9 @@ export const useEditorViewportStore = defineStore('printDesignerViewport', () =>
   }
   function startGuideInteraction(orientation: GuideOrientation, sourcePosition: number | null = null) {
     const guideRef = createGuideRef(orientation, sourcePosition)
-    draggingGuide.value = {
-      orientation,
-      sourcePosition: guideRef?.position ?? null,
-      mode: guideRef ? 'edit' : 'create',
-    }
+    draggingGuide.value = guideRef
+      ? { orientation, sourcePosition: guideRef.position, mode: 'edit' }
+      : { orientation, sourcePosition: null, mode: 'create' }
     activeGuide.value = guideRef
     activeGuideDraft.value = {
       orientation,
@@ -160,9 +160,9 @@ export const useEditorViewportStore = defineStore('printDesignerViewport', () =>
       ? createGuideRef(activeGuideDraft.value.orientation, activeGuideDraft.value.position)
       : null
   }
-  function finishGuideInteraction(position: number, visible = true) {
+  function finishGuideInteraction(position: number | null, visible = true) {
     activeGuide.value
-      = visible && Number.isFinite(position)
+      = visible && position !== null && Number.isFinite(position)
         ? createGuideRef(activeGuideDraft.value?.orientation || draggingGuide.value?.orientation, position)
         : null
     clearGuideDraft()
