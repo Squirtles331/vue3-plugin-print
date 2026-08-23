@@ -1,12 +1,24 @@
 import assert from 'node:assert/strict'
 import { it } from 'vitest'
-import { applyTableCellStyle, insertTableColumn, insertTableRow, mergeTableCells, removeTableColumn, removeTableRow, renameTableColumn, splitTableCell, tableCellDisplayValue, toTableCellDescriptor } from '../src/print-designer/core/tableModel.js'
+import { applyTableCellStyle, createTableStructuralRows, insertTableColumn, insertTableRow, mergeTableCells, removeTableColumn, removeTableRow, renameTableColumn, resolveTableDisplayColumns, splitTableCell, tableCellDisplayValue, toTableCellDescriptor } from '../src/print-designer/core/tableModel.js'
 import { required } from './testUtils.js'
 
 const columns = [
   { key: 'name', title: 'Name', width: 1 },
   { key: 'amount', title: 'Amount', width: 1 },
 ]
+it('table model provides presentation-only columns and bounded structural rows for columnless tables', () => {
+  const virtualColumns = resolveTableDisplayColumns([])
+  const configuredColumns = resolveTableDisplayColumns(columns)
+  const rows = createTableStructuralRows(10)
+  assert.equal(virtualColumns.length, 5)
+  assert.equal(new Set(virtualColumns.map(column => column.key)).size, 5)
+  assert.ok(virtualColumns.every(column => column.title === '' && column.width === 100))
+  assert.deepEqual(configuredColumns.map(column => column.key), ['name', 'amount'])
+  assert.equal(rows.length, 10)
+  assert.notEqual(rows[0], rows[1])
+  assert.equal(createTableStructuralRows(1000).length, 500)
+})
 it('table model merges, splits and styles descriptor cells without mutating source rows', () => {
   const rows = [{ name: 'A', amount: 3 }, { name: 'B', amount: 4 }]
   const merged = mergeTableCells(rows, columns, [

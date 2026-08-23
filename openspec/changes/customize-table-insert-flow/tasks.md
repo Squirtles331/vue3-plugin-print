@@ -21,3 +21,9 @@
 - [x] 4.1 Expose design-time row count in the table properties panel for later adjustment.
 - [x] 4.2 Ensure column edits continue to work correctly with empty-table preview behavior.
 - [x] 4.3 Verify that default header/footer behavior matches the selected insert mode.
+
+## 5. Columnless Empty-Table Rendering
+
+- [x] 5.1 Add shared presentation helpers for five virtual columns and design-time structural rows without changing serialized table configuration.
+- [x] 5.2 Render columnless empty tables consistently in the designer, runtime preview, final print, and pagination while keeping virtual cells non-editable.
+- [x] 5.3 Add regression coverage for rendering, pagination, serialization, and configured-table compatibility; run full validation.

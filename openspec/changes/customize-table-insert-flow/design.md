@@ -22,6 +22,7 @@ The requested experience is closer to a production print designer:
 - Let users choose between a sample-data table and a custom empty table.
 - Represent custom empty tables without storing fake runtime rows.
 - Render empty table grids deterministically on the canvas.
+- Keep columnless empty-table output consistent across the canvas, runtime preview, and final print.
 - Keep undo/redo clean by only creating a command after the user confirms insertion.
 
 **Non-Goals:**
@@ -63,22 +64,27 @@ Why this over filling `sampleData` with empty objects:
 - column edits do not need to keep a fake row array in sync just to draw blank lines
 - the designer can distinguish between a sample-data preview and a true empty table layout
 
-### 4. Keep column count derived from `columns`
+### 4. Keep persisted column count derived from `columns`
 
-The dialog will ask for a column count, but the persisted table structure will still express columns through `props.columns`. No extra `cols` prop will be added for tables.
+The persisted table structure will continue to express business columns through `props.columns`. No extra `cols` prop will be added for tables. When `props.columns` has no valid entries, renderers will use five equal-width virtual columns without serializing them.
 
 Why:
 
 - table columns already have a mature structure with keys, titles, widths, and alignment
 - adding a second source of truth for column count would increase synchronization cost
+- render-only virtual columns preserve an immediately visible empty grid without polluting business mappings
+
+Virtual cells will not support cell editing or column resizing. Row resizing remains available because it updates structural row metadata rather than a business column.
 
 ### 5. Remove fake-data fallback from canvas rendering
 
-`PaperCanvas.vue` will stop rendering hard-coded fake product rows when no data exists. Instead, rendering priority will be:
+The canvas and runtime renderers will stop rendering hard-coded fake product rows when no data exists. Instead, rendering priority will be:
 
 1. actual sample or bound data
 2. binding placeholders when variables are configured
 3. empty rows derived from design-time row metadata
+
+For columnless tables, runtime resolution will create presentation-only structural rows so the existing paginator can split them consistently. Configured-column tables with no data keep their existing preview placeholder and print omission behavior.
 
 Why:
 

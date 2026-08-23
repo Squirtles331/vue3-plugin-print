@@ -13,6 +13,7 @@ import type {
   TemplateIssue,
   UnknownRecord,
 } from '../types.js'
+import { createTableStructuralRows, resolveTableDisplayColumns } from '../core/tableModel.js'
 import { isRecord } from '../types.js'
 
 interface RuntimeCollectionResult {
@@ -132,9 +133,13 @@ export function applyConstrainedTableTransform(rows: unknown, transform: unknown
 }
 function resolveTable(element: TemplateElement, runtimeData: UnknownRecord): RuntimeTableResult {
   const props = element.props || {}
+  const configuredColumns = resolveTableColumns(props)
   const data = resolveCollection(props, 'dataVariable', 'sampleData', runtimeData)
   const footer = resolveCollection(props, 'footerDataVariable', 'footerData', runtimeData)
   const transformed = applyConstrainedTableTransform(data.value, props.transform)
+  const rows = configuredColumns.length || transformed.rows.length
+    ? transformed.rows
+    : createTableStructuralRows(element.editorHints?.rowCount)
   const issues: TemplateIssue[] = transformed.issues.map(issue => ({ ...issue, path: `element:${element.id}` }))
   if (props.customScript) {
     issues.push({
@@ -145,8 +150,8 @@ function resolveTable(element: TemplateElement, runtimeData: UnknownRecord): Run
     })
   }
   return {
-    columns: resolveTableColumns(props),
-    rows: transformed.rows,
+    columns: configuredColumns.length ? configuredColumns : resolveTableDisplayColumns(configuredColumns),
+    rows,
     footerRows: footer.value,
     dataStatus: data.status,
     dataPath: data.path,

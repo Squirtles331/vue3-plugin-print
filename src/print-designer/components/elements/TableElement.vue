@@ -2,7 +2,7 @@
 import type { CSSProperties } from 'vue'
 import type { TableCellDescriptor, TableColumn, TableRow } from '../../core/tableModel.js'
 import type { TemplateElement } from '../../types.js'
-import { normalizeTableCell, normalizeTableColumns, normalizeTableRowHeights, renameTableColumn, shouldRenderTableCell, tableCellColSpan, tableCellDisplayValue, tableCellRowSpan, tableCellStyle, tableCellValue, tableRowHeight, updateTableCell, updateTableRowHeight } from '../../core/tableModel.js'
+import { normalizeTableCell, normalizeTableColumns, normalizeTableDesignRowCount, normalizeTableRowHeights, renameTableColumn, resolveTableDisplayColumns, shouldRenderTableCell, tableCellColSpan, tableCellDisplayValue, tableCellRowSpan, tableCellStyle, tableCellValue, tableRowHeight, updateTableCell, updateTableRowHeight } from '../../core/tableModel.js'
 import { formatTableSummaryCell } from '../../core/tableSummary.js'
 import { createUpdateObjectPropsCommand } from '../../editor/commands/documentCommands.js'
 import { executeEditorCommand } from '../../editor/commands/executeCommand.js'
@@ -70,8 +70,10 @@ const rowResize = ref<RowResizeState | null>(null)
 const editFormRef = ref<HTMLFormElement | null>(null)
 const editForm = ref<TableEditForm>({ kind: '', index: -1, rowIndex: -1, colField: '', title: '', key: '', value: '', field: '', position: { top: 0, left: 0 } })
 const hideHeaderLabels = computed(() => hasBlankTableHeaders(props.object))
-const columns = computed(() => normalizeTableColumns(props.object.props?.columns))
+const configuredColumns = computed(() => normalizeTableColumns(props.object.props?.columns))
+const columns = computed(() => resolveTableDisplayColumns(configuredColumns.value))
 const canEditTable = computed(() => selectedIds.value.length === 1 && selectedIds.value[0] === props.object.id && !props.object.locked)
+const canEditTableCells = computed(() => canEditTable.value && configuredColumns.value.length > 0)
 const sourceRows = computed<TableRow[]>(() => {
   if (!Array.isArray(props.object.props?.sampleData))
     return []
@@ -80,8 +82,7 @@ const sourceRows = computed<TableRow[]>(() => {
 })
 const omitRows = computed(() => props.object.editorHints?.omitRows ?? true)
 const requestedRowCount = computed(() => {
-  const value = Number(props.object.editorHints?.rowCount)
-  return Number.isFinite(value) && value > 0 ? Math.round(value) : sourceRows.value.length || 5
+  return normalizeTableDesignRowCount(props.object.editorHints?.rowCount, sourceRows.value.length || 5)
 })
 const visibleRowCount = computed(() => omitRows.value ? Math.min(requestedRowCount.value, 5) : requestedRowCount.value)
 const rows = computed<TableDisplayRow[]>(() => Array.from({ length: visibleRowCount.value }, (_, index) => ({
@@ -220,7 +221,7 @@ function setSelection(cells: readonly CellCoordinate[], section: 'body' | 'foote
   selectionStore.setTableSelection(props.object.id, cells, section)
 }
 function startCellSelection(event: PointerEvent, rowIndex: number, colField: string, section: 'body' | 'footer') {
-  if (!canEditTable.value || event.button !== 0)
+  if (!canEditTableCells.value || event.button !== 0)
     return
   isSelecting.value = true
   selectionStart.value = { rowIndex, colField, section }
@@ -253,7 +254,7 @@ function isInlineEditingCurrentCell(rowIndex: number, colField: string, section:
   return Boolean(editing && editing.rowIndex === rowIndex && editing.colField === colField && editing.section === section)
 }
 async function startCellInlineEdit(event: MouseEvent, rowIndex: number, colField: string, section: 'body' | 'footer') {
-  if (!canEditTable.value)
+  if (!canEditTableCells.value)
     return
   const row = section === 'footer' ? footerRows.value[rowIndex] : rows.value[rowIndex]
   inlineEditingCell.value = { rowIndex, colField, section }
@@ -303,13 +304,13 @@ function handleInlineCellEditorKeydown(event: KeyboardEvent) {
   }
 }
 function startHeaderEdit(event: MouseEvent, index: number) {
-  if (!canEditTable.value || !columns.value[index])
+  if (!canEditTableCells.value || !columns.value[index])
     return
   const column = columns.value[index]
   editForm.value = { kind: 'header', index, rowIndex: -1, colField: '', title: column.title, key: column.key, value: '', field: '', position: popoverPosition(event) }
 }
 function startFooterEdit(event: MouseEvent, rowIndex: number, colField: string) {
-  if (!canEditTable.value)
+  if (!canEditTableCells.value)
     return
   const cell = normalizeTableCell(footerRows.value[rowIndex]?.[colField])
   const descriptor = typeof cell === 'object' && cell !== null && !Array.isArray(cell)
@@ -365,7 +366,7 @@ function saveEditForm() {
   closeEditForm()
 }
 function startColumnResize(event: PointerEvent, index: number) {
-  if (!canEditTable.value)
+  if (!canEditTableCells.value)
     return
   const column = columns.value[index]
   if (!column)
@@ -438,8 +439,8 @@ function onDocumentPointerDown(event: PointerEvent) {
   if (editFormRef.value && event.target instanceof Node && !editFormRef.value.contains(event.target))
     closeEditForm()
 }
-watch(() => selectedIds.value.join(','), () => {
-  if (!canEditTable.value) {
+watch([() => selectedIds.value.join(','), () => configuredColumns.value.length], () => {
+  if (!canEditTableCells.value) {
     cancelCellInlineEdit()
     closeEditForm()
     selectionStore.clearTableSelection(props.object.id)
@@ -469,11 +470,7 @@ onBeforeUnmount(() => {
       <span v-for="token in bindingTokens" :key="token.key">{{ token.label }}</span>
     </div>
 
-    <div v-if="!columns.length" class="pd-table-element__empty">
-      请先配置表格列
-    </div>
-
-    <div v-else ref="tableHostRef" class="pd-table-element__table-wrap">
+    <div ref="tableHostRef" class="pd-table-element__table-wrap">
       <table class="pd-table-element__table" :style="tableLayoutStyle">
         <colgroup>
           <col v-for="column in columns" :key="column.key" :style="columnWidthStyle(column)">
@@ -489,7 +486,7 @@ onBeforeUnmount(() => {
             >
               {{ column.title }}
               <span
-                v-if="canEditTable && columnIndex < columns.length - 1"
+                v-if="canEditTableCells && columnIndex < columns.length - 1"
                 class="pd-table-element__column-resize-handle"
                 @pointerdown.stop.prevent="startColumnResize($event, columnIndex)"
               />
@@ -529,7 +526,7 @@ onBeforeUnmount(() => {
                   {{ displayValue(row, column) }}
                 </template>
                 <span
-                  v-if="canEditTable && columnIndex < columns.length - 1"
+                  v-if="canEditTableCells && columnIndex < columns.length - 1"
                   class="pd-table-element__column-resize-handle"
                   @pointerdown.stop.prevent="startColumnResize($event, columnIndex)"
                 />
@@ -576,7 +573,7 @@ onBeforeUnmount(() => {
                   {{ displayValue(row, column) }}
                 </template>
                 <span
-                  v-if="canEditTable && columnIndex < columns.length - 1"
+                  v-if="canEditTableCells && columnIndex < columns.length - 1"
                   class="pd-table-element__column-resize-handle"
                   @pointerdown.stop.prevent="startColumnResize($event, columnIndex)"
                 />
@@ -762,18 +759,6 @@ onBeforeUnmount(() => {
   font-weight: 800;
   letter-spacing: 0.18em;
   text-align: center;
-}
-
-.pd-table-element__empty {
-  display: grid;
-  min-height: 0;
-  flex: 1;
-  place-items: center;
-  padding: 12px;
-  color: #64748b;
-  font-size: 11px;
-  text-align: center;
-  background: #f8fafc;
 }
 
 .pd-table-element__edit-popover {

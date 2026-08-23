@@ -4,12 +4,13 @@ import assert from 'node:assert/strict'
 import { mount } from '@vue/test-utils'
 import { it } from 'vitest'
 import { createElement } from '../src/print-designer/core/elementFactory.js'
+import { buildTableInsertOverrides, TABLE_INSERT_MODES } from '../src/print-designer/core/tableInsertBuilder.js'
 import { calculateTableSummary, formatTableSummaryCell } from '../src/print-designer/core/tableSummary.js'
 import RuntimeDocument from '../src/print-designer/runtime/RuntimeDocument.vue'
 import { createBlankTemplateDocument } from '../src/print-designer/template/templateDocument.js'
 import { required } from './testUtils.js'
 
-function createTableDocument(props: ElementProperties) {
+function createTableDocument(props: ElementProperties, editorHints = { omitRows: false, rowCount: 10 }) {
   return createBlankTemplateDocument({
     pages: [{
       id: 'page-1',
@@ -22,6 +23,7 @@ function createTableDocument(props: ElementProperties) {
         width: 80,
         height: 32,
         props,
+        editorHints,
         style: {},
       })],
     }],
@@ -71,13 +73,36 @@ it('runtime table uses a single preview placeholder row and omits it when printi
   preview.unmount()
   printed.unmount()
 })
-it('runtime printing leaves an unconfigured table empty', () => {
-  const document = createTableDocument({ columns: [], sampleData: [], footerData: [], showHeader: false, showFooter: false, autoPaginate: true })
+it('runtime preview and printing render a five-column unconfigured table grid', () => {
+  const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM })
+  const document = createTableDocument(custom.props, custom.editorHints)
+  const element = required(required(document.pages[0]).elements[0])
+  element.width = custom.width
+  element.height = custom.height
+  const preview = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode: 'preview' } })
   const printed = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode: 'print' } })
+  assert.equal(preview.findAll('.runtime-table col').length, 5)
+  assert.equal(preview.findAll('.runtime-table tbody tr').length, 10)
+  assert.equal(preview.findAll('.runtime-table tbody td').length, 50)
+  assert.equal(preview.find('.runtime-table__empty').exists(), false)
   assert.equal(printed.findAll('.runtime-table thead th').length, 0)
-  assert.equal(printed.findAll('.runtime-table tbody tr').length, 0)
+  assert.equal(printed.findAll('.runtime-table col').length, 5)
+  assert.equal(printed.findAll('.runtime-table tbody tr').length, 10)
+  assert.equal(printed.findAll('.runtime-table tbody td').length, 50)
   assert.equal(printed.findAll('.runtime-table tfoot td').length, 0)
+  preview.unmount()
   printed.unmount()
+})
+it('runtime paginates structural rows for a columnless empty table', () => {
+  const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM, rowCount: 4 })
+  const document = createTableDocument({ ...custom.props, rowHeight: 8, autoPaginate: true }, custom.editorHints)
+  required(required(document.pages[0]).elements[0]).height = 20
+  const wrapper = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode: 'print' } })
+  const pages = wrapper.findAll('.runtime-page')
+  assert.equal(pages.length, 2)
+  assert.deepEqual(pages.map(page => page.findAll('tbody tr').length), [2, 2])
+  assert.deepEqual(pages.map(page => page.findAll('tbody td').length), [10, 10])
+  wrapper.unmount()
 })
 it('runtime pagination keeps a merged row group in one table fragment', () => {
   const document = createTableDocument({

@@ -55,6 +55,8 @@ it('empty table column configurations serialize as valid templates', () => {
   const serialized = serializeTemplateDocument(document)
   assert.equal(serialized.valid, true, JSON.stringify(serialized.issues))
   assert.deepEqual(required(serialized.document, 'Expected serialized template document.').pages[0]?.elements[0]?.props.columns, [])
+  assert.deepEqual(required(serialized.document, 'Expected serialized template document.').pages[0]?.elements[0]?.props.sampleData, [])
+  assert.equal(JSON.stringify(serialized.document).includes('__pd_empty_'), false)
 })
 it('normalizes v2 table data into the safe editable cell model', () => {
   const result = serializeTemplateDocument({

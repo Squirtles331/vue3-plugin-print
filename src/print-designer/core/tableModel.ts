@@ -23,6 +23,10 @@ export interface TableCellSelection { rowIndex?: unknown, colField?: unknown }
 export interface TableCellAnchor { rowIndex: number, columnIndex: number, cell: unknown }
 type UnknownRecord = Record<string, unknown>
 
+export const EMPTY_TABLE_DISPLAY_COLUMN_COUNT = 5
+export const DEFAULT_TABLE_DESIGN_ROW_COUNT = 5
+export const MAX_TABLE_DESIGN_ROW_COUNT = 500
+
 const TABLE_CELL_STYLE_KEYS = new Set<TableCellStyleKey>([
   'backgroundColor',
   'color',
@@ -86,6 +90,29 @@ export function normalizeTableColumns(columns: unknown): TableColumn[] {
     usedKeys.add(key)
     return key === normalized.key ? normalized : { ...normalized, key, valuePath: normalized.valuePath === normalized.key ? key : normalized.valuePath }
   })
+}
+export function createEmptyTableDisplayColumns(count = EMPTY_TABLE_DISPLAY_COLUMN_COUNT): TableColumn[] {
+  const columnCount = Math.min(100, Math.max(1, Math.round(Number(count) || EMPTY_TABLE_DISPLAY_COLUMN_COUNT)))
+  return Array.from({ length: columnCount }, (_, index) => ({
+    key: `__pd_empty_${index + 1}`,
+    valuePath: `__pd_empty_${index + 1}`,
+    title: '',
+    width: 100,
+    align: 'left',
+  }))
+}
+export function resolveTableDisplayColumns(columns: unknown): TableColumn[] {
+  const normalized = normalizeTableColumns(columns)
+  return normalized.length ? normalized : createEmptyTableDisplayColumns()
+}
+export function normalizeTableDesignRowCount(value: unknown, fallback = DEFAULT_TABLE_DESIGN_ROW_COUNT): number {
+  const normalizedFallback = Number.isFinite(Number(fallback)) ? Math.round(Number(fallback)) : DEFAULT_TABLE_DESIGN_ROW_COUNT
+  const numeric = Number(value)
+  const rowCount = Number.isFinite(numeric) && numeric > 0 ? Math.round(numeric) : normalizedFallback
+  return Math.min(MAX_TABLE_DESIGN_ROW_COUNT, Math.max(1, rowCount))
+}
+export function createTableStructuralRows(rowCount: unknown, fallback = DEFAULT_TABLE_DESIGN_ROW_COUNT): TableRow[] {
+  return Array.from({ length: normalizeTableDesignRowCount(rowCount, fallback) }, () => ({}))
 }
 export function isTableCellDescriptor(value: unknown): value is TableCellDescriptor {
   return isObject(value) && ['value', 'field', 'result', 'rowSpan', 'colSpan', 'style'].some(key => Object.hasOwn(value, key))
