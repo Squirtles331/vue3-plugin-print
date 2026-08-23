@@ -2,8 +2,11 @@
 import InsertPanel from '../../components/sidebar/InsertPanel.vue'
 import LayersPanel from '../../components/sidebar/LayersPanel.vue'
 import PagesPanel from '../../components/sidebar/PagesPanel.vue'
+import type { PaletteItem } from '../../mock/palette.js'
+import type { EditorPageState, TemplateElement, UnknownRecord } from '../../types.js'
 import { createRemoveObjectsCommand, createUpdateObjectPropsCommand } from '../commands/documentCommands.js'
 import { executeEditorCommand } from '../commands/executeCommand.js'
+import type { LayerAction } from '../commands/layoutCommands.js'
 import { createDuplicateCommand, createDuplicateObjects, createReorderObjectCommand } from '../commands/layoutCommands.js'
 import { createAddPageCommand, createDuplicatePageCommand, createMovePageCommand, createRemovePageCommand, createRenamePageCommand } from '../commands/pageCommands.js'
 import { writePaletteDragPayload } from '../drag/paletteDragPayload.js'
@@ -11,6 +14,7 @@ import RuntimeDataPanel from '../panels/RuntimeDataPanel.vue'
 import { useEditorDocumentStore } from '../stores/documentStore'
 import { useEditorDragStore } from '../stores/dragStore'
 import { useEditorHistoryStore } from '../stores/historyStore'
+import type { EditorCommand } from '../stores/historyStore'
 import { useEditorPreviewStore } from '../stores/previewStore.js'
 import { useEditorSelectionStore } from '../stores/selectionStore'
 import { useEditorShellStore } from '../stores/shellStore'
@@ -26,7 +30,8 @@ const props = defineProps({
     default: '',
   },
 })
-const emit = defineEmits(['bind', 'runtime-data'])
+type Layer = Pick<TemplateElement, 'id' | 'name' | 'type' | 'locked' | 'visible' | 'printable' | 'zIndex'>
+const emit = defineEmits<{ bind: [path: string], 'runtime-data': [data: UnknownRecord] }>()
 const documentStore = useEditorDocumentStore()
 const dragStore = useEditorDragStore()
 const historyStore = useEditorHistoryStore()
@@ -45,18 +50,15 @@ const resolvedPanelKey = computed(() => {
   return props.panelKey || 'pages'
 })
 const currentPageSize = computed(() => ({ widthMm: pageWidthMm.value, heightMm: pageHeightMm.value }))
-function runCommand(command) {
+function runCommand(command: EditorCommand | null): boolean {
   if (!command) {
     return false
   }
   executeEditorCommand(historyStore, command)
   return true
 }
-function onPaletteDragStart(payload) {
-  const [item, event] = Array.isArray(payload) ? payload : [payload]
-  if (!item || !event) {
-    return
-  }
+function onPaletteDragStart(payload: [PaletteItem, DragEvent]): void {
+  const [item, event] = payload
   const session = dragStore.beginPaletteDrag(item)
   if (!session) {
     return
@@ -66,14 +68,11 @@ function onPaletteDragStart(payload) {
 function onPaletteDragEnd() {
   dragStore.clearPaletteDrag()
 }
-function onPaletteInsert(item) {
+function onPaletteInsert(item: PaletteItem): void {
   dragStore.requestPaletteInsert(item)
   shellStore.openRightDock('properties')
 }
-function onPageSelect(page) {
-  if (!page?.id) {
-    return
-  }
+function onPageSelect(page: EditorPageState): void {
   const switched = documentStore.setCurrentPage(page.id)
   if (!switched) {
     return
@@ -87,28 +86,29 @@ function syncPageFocus() {
   selectionStore.focusedPageId = documentStore.currentPage?.id || 'page-1'
   selectionStore.hoverObjectId = null
 }
-function onCreatePage() {
-  if (runCommand(createAddPageCommand(documentStore, { afterPageId: documentStore.currentPage?.id }))) {
+function onCreatePage(): void {
+  const afterPageId = documentStore.currentPage?.id
+  if (runCommand(createAddPageCommand(documentStore, afterPageId ? { afterPageId } : {}))) {
     syncPageFocus()
   }
 }
-function onDuplicatePage(page) {
-  if (runCommand(createDuplicatePageCommand(documentStore, page?.id))) {
+function onDuplicatePage(page: EditorPageState): void {
+  if (runCommand(createDuplicatePageCommand(documentStore, page.id))) {
     syncPageFocus()
   }
 }
-function onRemovePage(page) {
-  if (runCommand(createRemovePageCommand(documentStore, page?.id))) {
+function onRemovePage(page: EditorPageState): void {
+  if (runCommand(createRemovePageCommand(documentStore, page.id))) {
     syncPageFocus()
   }
 }
-function onRenamePage({ page, title }) {
-  runCommand(createRenamePageCommand(documentStore, page?.id, title))
+function onRenamePage({ page, title }: { page: EditorPageState, title: string }): void {
+  runCommand(createRenamePageCommand(documentStore, page.id, title))
 }
-function onMovePage({ page, direction }) {
-  runCommand(createMovePageCommand(documentStore, page?.id, direction))
+function onMovePage({ page, direction }: { page: EditorPageState, direction: 'up' | 'down' }): void {
+  runCommand(createMovePageCommand(documentStore, page.id, direction))
 }
-function onLayerSelect(layerId) {
+function onLayerSelect(layerId: string): void {
   const group = documentStore.currentPage?.groups?.find(candidate => candidate.elementIds?.includes(layerId))
   if (group) {
     selectionStore.selectGroup(group)
@@ -119,27 +119,21 @@ function onLayerSelect(layerId) {
   selectionStore.focusedPageId = documentStore.currentPage?.id || 'page-1'
   selectionStore.hoverObjectId = null
 }
-function onToggleLayerVisible(layer) {
-  if (!layer?.id) {
-    return
-  }
+function onToggleLayerVisible(layer: Layer): void {
   runCommand(createUpdateObjectPropsCommand(documentStore, layer.id, { visible: !layer.visible }))
   selectionStore.select(layer.id)
 }
-function onToggleLayerLock(layer) {
-  if (!layer?.id) {
-    return
-  }
+function onToggleLayerLock(layer: Layer): void {
   runCommand(createUpdateObjectPropsCommand(documentStore, layer.id, { locked: !layer.locked }))
   selectionStore.select(layer.id)
 }
-function onMoveLayer({ layer, action }) {
-  if (runCommand(createReorderObjectCommand(documentStore, layer?.id, action))) {
+function onMoveLayer({ layer, action }: { layer: Layer, action: LayerAction }): void {
+  if (runCommand(createReorderObjectCommand(documentStore, layer.id, action))) {
     selectionStore.select(layer.id)
   }
 }
-function onDuplicateLayer(layer) {
-  const object = objectsById.value[layer?.id]
+function onDuplicateLayer(layer: Layer): void {
+  const object = objectsById.value[layer.id]
   if (!object || object.locked) {
     return
   }
@@ -148,8 +142,8 @@ function onDuplicateLayer(layer) {
     selectionStore.select(copies.map(copy => copy.id))
   }
 }
-function onRemoveLayer(layer) {
-  if (runCommand(createRemoveObjectsCommand(documentStore, [layer?.id]))) {
+function onRemoveLayer(layer: Layer): void {
+  if (runCommand(createRemoveObjectsCommand(documentStore, [layer.id]))) {
     selectionStore.clearSelection()
   }
 }

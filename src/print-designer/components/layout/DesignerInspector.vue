@@ -1,19 +1,14 @@
 <script setup lang="ts">
+import type { TemplateElement } from '../../types.js'
 import PdTabPane from '../../ui/primitives/PdTabPane.vue'
 import PdTabs from '../../ui/primitives/PdTabs.vue'
 import PropertiesPanel from '../inspector/PropertiesPanel.vue'
 import StructurePanel from '../inspector/StructurePanel.vue'
 
-defineProps({
-  layers: {
-    type: Array,
-    default: () => [],
-  },
-  variables: {
-    type: Array,
-    default: () => [],
-  },
-})
+type Layer = Pick<TemplateElement, 'id' | 'name' | 'type' | 'locked' | 'visible' | 'printable' | 'zIndex'>
+const props = defineProps<{ layers?: Layer[], variables?: string[] }>()
+const layers = computed(() => props.layers ?? [])
+const variables = computed(() => props.variables ?? [])
 const activeTab = ref('properties')
 </script>
 

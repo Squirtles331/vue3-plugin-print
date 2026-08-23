@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { executeEditorCommand } from '../commands/executeCommand.js'
-import type { Alignment, Axis, LayerAction } from '../commands/layoutCommands.js'
+import type { Alignment, Axis } from '../commands/layoutCommands.js'
 import { createAlignmentPatches, createDistributionPatches, createDuplicateCommand, createDuplicateObjects, createOrderIds, createOrderTransactionCommand, createPatchTransactionCommand, getEditableSelection } from '../commands/layoutCommands.js'
 import { useEditorDocumentStore } from '../stores/documentStore.js'
 import { useEditorHistoryStore } from '../stores/historyStore.js'
@@ -21,7 +21,7 @@ const hasEditableSelection = computed(() => selectedObjects.value.length > 0)
 const canAlign = computed(() => selectedObjects.value.length >= 2)
 const canDistribute = computed(() => selectedObjects.value.length >= 3)
 const canArrange = computed(() => selectedObjects.value.length > 0)
-const alignActions = [
+const alignActions: Array<{ key: Alignment, short: string, label: string }> = [
   { key: 'left', short: '左齐', label: '左对齐' },
   { key: 'center', short: '中齐', label: '水平居中对齐' },
   { key: 'right', short: '右齐', label: '右对齐' },
@@ -50,7 +50,7 @@ function distribute(axis: Axis): void {
   const patches = createDistributionPatches(selectedObjects.value, axis, page.value, { allowOverflow: allowOverflowDrag.value })
   run(createPatchTransactionCommand(documentStore, `Distribute ${axis}`, patches))
 }
-function order(action: Extract<LayerAction, 'bringToFront' | 'sendToBack'> | 'front' | 'back'): void {
+function order(action: 'front' | 'back'): void {
   const pageId = currentPage.value?.id
   if (!pageId) {
     return

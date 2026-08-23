@@ -1,4 +1,4 @@
-import type { EditorPageSnapshot, EditorPageState, TemplateElement, TemplateGroup, UnknownRecord } from '../../types.js'
+import type { EditorPageSnapshot, EditorPageState, TemplateElement, TemplateGroup, TemplateLoadResult, UnknownRecord } from '../../types.js'
 import { cloneDeep, createId } from '../../core/clone.js'
 import { pageCards } from '../../mock/pages'
 import { paletteItems } from '../../mock/palette'
@@ -155,7 +155,7 @@ export const useEditorDocumentStore = defineStore('printDesignerDocument', () =>
     currentPageId.value = resolvedCurrentPageId
     markDirty()
   }
-  function loadTemplateDocument(source: unknown, { markAsDirty = false }: { markAsDirty?: boolean } = {}) {
+  function loadTemplateDocument(source: unknown, { markAsDirty = false }: { markAsDirty?: boolean } = {}): TemplateLoadResult {
     const { document, issues } = validateTemplateDocument(source)
     if (!document) {
       return { document: null, issues }

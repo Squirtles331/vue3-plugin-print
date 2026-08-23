@@ -1,4 +1,4 @@
-import type { ElementProperties, ElementStyle, TemplateDocument, TemplateElement, TemplateGroup, TemplateIssue, TemplatePage, TemplatePageSettings, UnknownRecord } from '../types.js'
+import type { ElementProperties, ElementStyle, TemplateDocument, TemplateElement, TemplateGroup, TemplateIssue, TemplatePage, TemplatePageSettings, TemplateResult, UnknownRecord } from '../types.js'
 import { createElement, getElementSizeRule, isElementType } from '../core/elementFactory.js'
 import { validateElementProperties } from '../core/propertyCapabilities.js'
 import { normalizeTableRowHeights, normalizeTableRows } from '../core/tableModel.js'
@@ -450,7 +450,7 @@ export function createBlankTemplateDocument(overrides: UnknownRecord = {}): Temp
   }
   return normalizeSource({ ...document, ...clone(overrides) })
 }
-export function validateTemplateDocument(source: unknown): { valid: boolean, document: TemplateDocument | null, issues: TemplateIssue[] } {
+export function validateTemplateDocument(source: unknown): TemplateResult {
   const issues: TemplateIssue[] = []
   const rawTemplate = object(source)
   const version = Number(rawTemplate.schemaVersion)
@@ -513,7 +513,7 @@ export function validateTemplateDocument(source: unknown): { valid: boolean, doc
   }
   return { valid: !issues.some(item => item.severity === 'error'), document, issues }
 }
-export function serializeTemplateDocument(template: unknown, metadata: UnknownRecord = {}): { valid: boolean, document: TemplateDocument | null, issues: TemplateIssue[] } {
+export function serializeTemplateDocument(template: unknown, metadata: UnknownRecord = {}): TemplateResult {
   const sourceResult = validateTemplateDocument(template)
   if (!sourceResult.valid) {
     return sourceResult

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { CollectionTag, DataLine, Document, Files, Search } from '../../ui/icons.js'
+import type { Component } from 'vue'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdIcon from '../../ui/primitives/PdIcon.vue'
 import PdInput from '../../ui/primitives/PdInput.vue'
@@ -15,7 +16,7 @@ const { activeLeftPanel, leftDockCollapsed, leftPanelWidth } = storeToRefs(shell
 const { palette, pages, layers, variables } = storeToRefs(documentStore)
 const leftDockRef = ref<HTMLElement | null>(null)
 const searchQuery = shallowRef('')
-const panelItems = [
+const panelItems: Array<{ key: LeftPanelName, label: string, title: string, icon: Component }> = [
   { key: 'pages', label: '页面', title: '管理模板页面', icon: Document },
   { key: 'insert', label: '插入', title: '插入元素和常用控件', icon: CollectionTag },
   { key: 'layers', label: '图层', title: '查看并定位页面元素', icon: Files },
@@ -39,7 +40,7 @@ const panelDescription = computed(() => {
   }
   return map[activeLeftPanel.value] || ''
 })
-const panelCounts = computed(() => ({
+const panelCounts = computed<Record<LeftPanelName, number>>(() => ({
   pages: pages.value.length,
   insert: palette.value.length,
   layers: layers.value.length,

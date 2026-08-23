@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import DataPanel from '../../components/sidebar/DataPanel.vue'
 import { describeRuntimeBindingPaths } from '../../runtime/bindingPaths.js'
+import type { UnknownRecord } from '../../types.js'
+import { isRecord } from '../../types.js'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdInput from '../../ui/primitives/PdInput.vue'
 
@@ -12,13 +14,13 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:runtime-data', 'bind'])
 const text = ref('{}')
-function normalized(value) {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+function normalized(value: unknown): UnknownRecord {
+  return isRecord(value) ? value : {}
 }
-function parse(value = text.value) {
+function parse(value = text.value): { value: UnknownRecord, error: '' } | { value: null, error: string } {
   try {
     const parsed = JSON.parse(value || '{}')
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+    return isRecord(parsed)
       ? { value: parsed, error: '' }
       : { value: null, error: '测试数据必须是 JSON 对象。' }
   }

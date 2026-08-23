@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
+import type { PaletteItem } from '../../mock/palette.js'
+import type { EditorPageState, TemplateElement } from '../../types.js'
 import { useEditorDocumentStore } from '../../editor/stores/documentStore'
 import { useEditorSelectionStore } from '../../editor/stores/selectionStore'
 import PdButton from '../../ui/primitives/PdButton.vue'
@@ -8,37 +11,19 @@ import LayersPanel from '../sidebar/LayersPanel.vue'
 import PagesPanel from '../sidebar/PagesPanel.vue'
 import SidebarTabs from '../sidebar/SidebarTabs.vue'
 
-const props = defineProps({
-  tabs: {
-    type: Array,
-    default: () => [],
-  },
-  sections: {
-    type: Array,
-    default: () => [],
-  },
-  palette: {
-    type: Array,
-    default: () => [],
-  },
-  pages: {
-    type: Array,
-    default: () => [],
-  },
-  layers: {
-    type: Array,
-    default: () => [],
-  },
-  variables: {
-    type: Array,
-    default: () => [],
-  },
-  initialTab: {
-    type: String,
-    default: 'insert',
-  },
+interface SidebarTab { key: string, label: string, icon: Component }
+interface SidebarSection { key: string, eyebrow: string, title: string }
+type Layer = Pick<TemplateElement, 'id' | 'name' | 'type' | 'locked' | 'visible' | 'printable' | 'zIndex'>
+const EMPTY_SECTION: SidebarSection = { key: '', eyebrow: '', title: '' }
+const props = withDefaults(defineProps<{ tabs?: SidebarTab[], sections?: SidebarSection[], palette?: PaletteItem[], pages?: EditorPageState[], layers?: Layer[], variables?: string[], initialTab?: string }>(), {
+  tabs: () => [], sections: () => [], palette: () => [], pages: () => [], layers: () => [], variables: () => [], initialTab: 'insert',
 })
-const emit = defineEmits(['palette-dragstart', 'tab-change'])
+const tabs = computed(() => props.tabs ?? [])
+const palette = computed(() => props.palette ?? [])
+const pages = computed(() => props.pages ?? [])
+const layers = computed(() => props.layers ?? [])
+const variables = computed(() => props.variables ?? [])
+const emit = defineEmits<{ 'palette-dragstart': [item: PaletteItem, event: DragEvent], 'tab-change': [tab: string] }>()
 const documentStore = useEditorDocumentStore()
 const selectionStore = useEditorSelectionStore()
 const activeTab = ref(props.initialTab)
@@ -48,11 +33,8 @@ watch(() => props.initialTab, (value) => {
 watch(activeTab, (value) => {
   emit('tab-change', value)
 })
-const currentSection = computed(() => props.sections.find(item => item.key === activeTab.value) || props.sections[0] || {})
-function onPageSelect(page) {
-  if (!page?.id) {
-    return
-  }
+const currentSection = computed(() => props.sections.find(item => item.key === activeTab.value) || props.sections[0] || EMPTY_SECTION)
+function onPageSelect(page: EditorPageState): void {
   const switched = documentStore.setCurrentPage(page.id)
   if (!switched) {
     return

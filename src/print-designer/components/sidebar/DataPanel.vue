@@ -1,24 +1,19 @@
 <script setup lang="ts">
-const props = defineProps({
-  variables: {
-    type: Array,
-    default: () => [],
-  },
-  searchQuery: {
-    type: String,
-    default: '',
-  },
-  variant: {
-    type: String,
-    default: 'panel',
-  },
+import type { RuntimeBindingPathDescription } from '../../runtime/bindingPaths.js'
+
+type DataVariable = RuntimeBindingPathDescription | string
+const props = withDefaults(defineProps<{ variables?: DataVariable[], searchQuery?: string, variant?: 'panel' | 'embedded' }>(), {
+  variables: () => [],
+  searchQuery: '',
+  variant: 'panel',
 })
-const emit = defineEmits(['select'])
+const variables = computed(() => props.variables ?? [])
+const emit = defineEmits<{ select: [path: string] }>()
 const isEmbedded = computed(() => props.variant === 'embedded')
 const normalizedQuery = computed(() => String(props.searchQuery || '').trim().toLowerCase())
-const variablePath = variable => typeof variable === 'string' ? variable : String(variable?.path || '')
-function variableKind(variable) {
-  const kind = typeof variable === 'object' ? variable?.kind : ''
+const variablePath = (variable: DataVariable): string => typeof variable === 'string' ? variable : variable.path
+function variableKind(variable: DataVariable): string {
+  const kind = typeof variable === 'object' ? variable.kind : ''
   return kind === 'array' ? '数组' : kind === 'object' ? '对象' : '标量'
 }
 const filteredVariables = computed(() => {

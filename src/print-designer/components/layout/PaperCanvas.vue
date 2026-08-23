@@ -128,7 +128,7 @@ function visibleResizeHandles(object: TemplateElement): ReadonlyArray<{ key: Res
   return resizeHandles.filter(handle => handle.key === 'e' || handle.key === 'w')
 }
 function resolveEdgeSnap(position: number | null, references: readonly AxisReference[], pixelsPerUnit: number, tolerancePx = 6): AxisSnap | null {
-  if (!Number.isFinite(position)) {
+  if (position === null || !Number.isFinite(position)) {
     return null
   }
   let best: AxisSnap | null = null
@@ -437,8 +437,13 @@ function closeContextMenu() {
   contextMenu.value = null
 }
 function groupContextSelection() {
+  const pageId = currentPage.value?.id
+  if (!pageId) {
+    closeContextMenu()
+    return
+  }
   const ids = selectedIds.value.filter(id => objectsById.value[id]?.pageId === currentPage.value?.id && !objectsById.value[id]?.locked)
-  const result = createGroupCommand(documentStore, currentPage.value?.id, ids)
+  const result = createGroupCommand(documentStore, pageId, ids)
   if (result) {
     executeEditorCommand(historyStore, result.command)
     selectionStore.selectGroup(result.group)
@@ -446,9 +451,14 @@ function groupContextSelection() {
   closeContextMenu()
 }
 function ungroupContextSelection() {
+  const pageId = currentPage.value?.id
+  if (!pageId) {
+    closeContextMenu()
+    return
+  }
   const selected = new Set(selectedIds.value)
   const groupIds = currentPageGroups.value.filter(group => group.elementIds?.some(id => selected.has(id))).map(group => group.id)
-  const command = createUngroupCommand(documentStore, currentPage.value?.id, groupIds)
+  const command = createUngroupCommand(documentStore, pageId, groupIds)
   if (command) {
     executeEditorCommand(historyStore, command)
   }
@@ -588,13 +598,12 @@ function startObjectResize(object: TemplateElement, handle: ResizeHandle, event:
     ? groupObjects.map(item => ({ id: item.id, x: item.x, y: item.y, width: item.width, height: item.height }))
     : []
   const groupBounds = canResizeGroup ? getObjectBounds(startObjects) : null
-  interactionState.value = {
-    mode: canResizeGroup ? 'resize-group' : 'resize',
+  const resizeInteraction: ResizeInteraction = {
+    mode: 'resize',
     handle,
     objectId: object.id,
-    objectIds: canResizeGroup ? startObjects.map(item => item.id) : [object.id],
+    objectIds: [object.id],
     startObjects,
-    groupBounds,
     startPointerX: point.x,
     startPointerY: point.y,
     startObjectX: object.x,
@@ -602,6 +611,14 @@ function startObjectResize(object: TemplateElement, handle: ResizeHandle, event:
     startWidth: object.width,
     startHeight: object.height,
   }
+  interactionState.value = canResizeGroup && groupBounds
+    ? {
+        ...resizeInteraction,
+        mode: 'resize-group',
+        objectIds: startObjects.map(item => item.id),
+        groupBounds,
+      }
+    : resizeInteraction
   activeSnap.value = {
     x: null,
     y: null,
@@ -725,23 +742,17 @@ function onObjectPointerMove(event: PointerEvent) {
     return
   }
   if (drag.mode === 'resize') {
-    const rawRect = clampResizeEdges({
-      type: objectsById.value[drag.objectId]?.type,
-      props: objectsById.value[drag.objectId]?.props,
+    const draggedObject = objectsById.value[drag.objectId]
+    const resizeInput: ResizeInput = {
+      ...(draggedObject ? { type: draggedObject.type, props: draggedObject.props } : {}),
       x: drag.startObjectX,
       y: drag.startObjectY,
       width: drag.startWidth,
       height: drag.startHeight,
-    }, drag.handle, point.x - drag.startPointerX, point.y - drag.startPointerY)
+    }
+    const rawRect = clampResizeEdges(resizeInput, drag.handle, point.x - drag.startPointerX, point.y - drag.startPointerY)
     const resizeSnapResult = snapEnabled.value
-      ? resolveResizeSnap(rawRect, {
-          type: objectsById.value[drag.objectId]?.type,
-          props: objectsById.value[drag.objectId]?.props,
-          x: drag.startObjectX,
-          y: drag.startObjectY,
-          width: drag.startWidth,
-          height: drag.startHeight,
-        }, drag.handle)
+      ? resolveResizeSnap(rawRect, resizeInput, drag.handle)
       : null
     const nextRect = resizeSnapResult?.rect || rawRect
     activeSnap.value = resizeSnapResult?.activeSnap || { x: null, y: null }
@@ -752,7 +763,7 @@ function onObjectPointerMove(event: PointerEvent) {
     else {
       viewportStore.clearCoordinateReadout()
     }
-    documentStore.updateObjectProps(drag.objectId, nextRect)
+    documentStore.updateObjectProps(drag.objectId, { ...nextRect })
     return
   }
   const rawX = roundMm(drag.startObjectX + (point.x - drag.startPointerX))
@@ -805,13 +816,16 @@ function onObjectPointerUp() {
       const patches = drag.startObjects.map((item) => {
         const current = objectsById.value[item.id]
         return current ? { id: item.id, patch: { x: current.x, y: current.y, width: current.width, height: current.height } } : null
-      }).filter(Boolean)
+      }).filter((patch): patch is NonNullable<typeof patch> => patch !== null)
       const changed = patches.some(({ id, patch }) => {
         const previous = drag.startObjects.find(item => item.id === id)
         return previous && (previous.x !== patch.x || previous.y !== patch.y || previous.width !== patch.width || previous.height !== patch.height)
       })
       if (changed) {
-        executeEditorCommand(historyStore, createPatchTransactionCommand(documentStore, 'Resize group', patches, { previousPatches: drag.startObjects.map(item => ({ id: item.id, patch: { x: item.x, y: item.y, width: item.width, height: item.height } })) }))
+        const command = createPatchTransactionCommand(documentStore, 'Resize group', patches, { previousPatches: drag.startObjects.map(item => ({ id: item.id, patch: { x: item.x, y: item.y, width: item.width, height: item.height } })) })
+        if (command) {
+          executeEditorCommand(historyStore, command)
+        }
       }
     }
     else if (drag.mode === 'resize') {
@@ -838,7 +852,7 @@ function onObjectPointerUp() {
       const patches = drag.startObjects.map((item) => {
         const current = objectsById.value[item.id]
         return current ? { id: item.id, patch: { x: current.x, y: current.y } } : null
-      }).filter(Boolean)
+      }).filter((patch): patch is NonNullable<typeof patch> => patch !== null)
       const changed = patches.some(({ id, patch }) => {
         const previous = drag.startObjects.find(item => item.id === id)
         return previous && (previous.x !== patch.x || previous.y !== patch.y)
@@ -846,10 +860,16 @@ function onObjectPointerUp() {
       if (changed) {
         if (patches.length === 1) {
           const previous = drag.startObjects[0]
-          executeEditorCommand(historyStore, createMoveObjectCommand(documentStore, previous.id, { x: previous.x, y: previous.y }, patches[0].patch))
+          const patch = patches[0]
+          if (previous && patch) {
+            executeEditorCommand(historyStore, createMoveObjectCommand(documentStore, previous.id, { x: previous.x, y: previous.y }, patch.patch))
+          }
         }
         else {
-          executeEditorCommand(historyStore, createPatchTransactionCommand(documentStore, 'Move selection', patches, { previousPatches: drag.startObjects.map(item => ({ id: item.id, patch: { x: item.x, y: item.y } })) }))
+          const command = createPatchTransactionCommand(documentStore, 'Move selection', patches, { previousPatches: drag.startObjects.map(item => ({ id: item.id, patch: { x: item.x, y: item.y } })) })
+          if (command) {
+            executeEditorCommand(historyStore, command)
+          }
         }
       }
     }

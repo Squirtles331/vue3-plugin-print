@@ -46,7 +46,7 @@ const activeMode = computed(() => {
   }
   return ''
 })
-function applyMode(mode) {
+function applyMode(mode: 'focus' | 'print' | 'simple'): void {
   if (mode === 'focus') {
     if (!guidesVisible.value)
       viewportStore.toggleGuides()

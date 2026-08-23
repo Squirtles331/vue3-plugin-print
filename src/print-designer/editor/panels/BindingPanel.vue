@@ -3,13 +3,9 @@ import DataPanel from '../../components/sidebar/DataPanel.vue'
 import { Search } from '../../ui/icons.js'
 import PdInput from '../../ui/primitives/PdInput.vue'
 
-const props = defineProps({
-  variables: {
-    type: Array,
-    default: () => [],
-  },
-})
-const emit = defineEmits(['bind'])
+const props = withDefaults(defineProps<{ variables?: string[] }>(), { variables: () => [] })
+const emit = defineEmits<{ bind: [path: string] }>()
+const variables = computed(() => props.variables)
 const searchQuery = ref('')
 const variableCount = computed(() => props.variables.length)
 const filteredCount = computed(() => {

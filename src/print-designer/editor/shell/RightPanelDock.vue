@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import StructurePanel from '../../components/inspector/StructurePanel.vue'
+import type { Component } from 'vue'
 import { Clock, DataLine, Files, Setting, View } from '../../ui/icons.js'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdIcon from '../../ui/primitives/PdIcon.vue'
@@ -21,7 +22,7 @@ const { activeRightPanel, rightDockCollapsed, rightPanelWidth } = storeToRefs(sh
 const { layers, variables } = storeToRefs(documentStore)
 const { selectedIds } = storeToRefs(selectionStore)
 const rightDockRef = ref<HTMLElement | null>(null)
-const panels = [
+const panels: Array<{ key: RightPanelName, label: string, icon: Component }> = [
   { key: 'properties', label: '属性', icon: Setting },
   { key: 'page', label: '页面', icon: Setting },
   { key: 'view', label: '视图', icon: View },

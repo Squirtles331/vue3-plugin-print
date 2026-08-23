@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import InspectorEmpty from './InspectorEmpty.vue'
 
-defineProps({
-  variables: {
-    type: Array,
-    default: () => [],
-  },
-})
+defineProps<{ variables?: string[] }>()
 </script>
 
 <template>

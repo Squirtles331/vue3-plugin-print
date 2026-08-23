@@ -23,11 +23,11 @@ const selectedTypographyObject = computed(() => {
   }
   const objectId = selectedIds.value[0]
   const object = objectId ? objectsById.value[objectId] : undefined
-  return TYPOGRAPHY_TYPES.has(object?.type) ? object : null
+  return object && TYPOGRAPHY_TYPES.has(object.type) ? object : null
 })
 const toolbarDisabled = computed(() => !selectedTypographyObject.value)
 const presetEnabled = computed(() => selectedTypographyObject.value?.type === 'text')
-const activePreset = computed(() => selectedTypographyObject.value?.props?.textPreset || '')
+const activePreset = computed(() => typeof selectedTypographyObject.value?.props.textPreset === 'string' ? selectedTypographyObject.value.props.textPreset : '')
 const fontFamilyValue = computed(() => selectedTypographyObject.value?.style?.fontFamily || '')
 const fontSizeValue = computed(() => selectedTypographyObject.value?.style?.fontSize || 14)
 const textColorValue = computed(() => selectedTypographyObject.value?.style?.color || '#000000')

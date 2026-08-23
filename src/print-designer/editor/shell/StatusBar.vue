@@ -10,7 +10,7 @@ const { currentPageNumber, dirty, saveStatus, totalPages, unit, currentPaperLabe
 const { selectedCount } = storeToRefs(selectionStore)
 const { zoom, snapEnabled, coordinateReadout } = storeToRefs(viewportStore)
 function formatCoordinate(value: number | null): string {
-  return Number.isFinite(value) ? `${value.toFixed(2)} mm` : '--'
+  return value !== null && Number.isFinite(value) ? `${value.toFixed(2)} mm` : '--'
 }
 const zoomLabel = computed(() => `${Math.round(zoom.value * 100)}%`)
 const coordinateXLabel = computed(() => formatCoordinate(coordinateReadout.value.x))

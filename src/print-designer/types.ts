@@ -36,7 +36,7 @@ export interface ElementProperties extends UnknownRecord {
   placeholder?: string
   primaryPath?: string
   rowHeight?: number
-  rowHeights?: TableRowHeights
+  rowHeights?: { body: Record<string, number>, footer: Record<string, number> }
   rows?: number
   sampleData?: unknown[]
   secondaryPath?: string
@@ -243,6 +243,10 @@ export interface TemplateResult {
   document: TemplateDocument | null
   issues: TemplateIssue[]
 }
+export interface TemplateLoadResult {
+  document: TemplateDocument | null
+  issues: TemplateIssue[]
+}
 export interface TemplateRepository {
   create?: (overrides?: Partial<TemplateDocument>) => Promise<TemplateDocument>
   list: () => Promise<Array<{
@@ -304,8 +308,8 @@ export interface PrintTemplateStudioErrorPayload {
 }
 export interface PrintTemplateStudioInstance {
   whenReady: () => Promise<PrintTemplateStudioInstance>
-  loadTemplateDocument: (document: TemplateDocument) => TemplateResult | undefined
-  replaceTemplateDocument: (document: TemplateDocument) => Promise<TemplateResult | null> | undefined
+  loadTemplateDocument: (document: TemplateDocument) => TemplateLoadResult | undefined
+  replaceTemplateDocument: (document: TemplateDocument) => Promise<TemplateLoadResult | null> | undefined
   getTemplateDocument: () => TemplateResult | undefined
   getPublishReadyTemplatePayload: () => (TemplateResult & {
     payload?: TemplateDocument | null
