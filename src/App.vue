@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import PrintDesigner from './print-designer/index.vue'
+import DemoShell from './demo/DemoShell.vue'
 </script>
 
 <template>
-  <PrintDesigner height="100dvh" />
+  <DemoShell />
 </template>

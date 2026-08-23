@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
 const npmCli = process.env.npm_execpath
@@ -78,16 +77,17 @@ try {
     '}',
   ].join('\n'))
   execFileSync(process.execPath, [esmCheckFile], { cwd: consumerRoot, stdio: 'inherit' })
-  const requireFromConsumer = createRequire(resolve(consumerRoot, 'package.json'))
-  const cjsEntry = requireFromConsumer('@squirtles331/vue3-plugin-print')
-  for (const [format, entry] of [['CommonJS', cjsEntry]]) {
-    assert.equal(typeof entry.default, 'object', `${format} entry must expose the plugin as its default export.`)
-    assert.equal(typeof entry.PrintTemplateStudio, 'object', `${format} entry must expose PrintTemplateStudio.`)
-    assert.equal(typeof entry.createBlankTemplateDocument, 'function', `${format} entry must expose createBlankTemplateDocument.`)
-    for (const removedExport of ['serializeTemplateDocument', 'createPublishReadyTemplatePayload', 'TEMPLATE_SCHEMA_VERSION']) {
-      assert.equal(removedExport in entry, false, `${format} entry must not expose ${removedExport}.`)
-    }
-  }
+  const cjsCheckFile = resolve(consumerRoot, 'verify-cjs-entry.cjs')
+  writeFileSync(cjsCheckFile, [
+    'const entry = require("@squirtles331/vue3-plugin-print");',
+    'if (typeof entry.default !== "object" || typeof entry.PrintTemplateStudio !== "object" || typeof entry.createBlankTemplateDocument !== "function") {',
+    '  throw new Error("Packed CommonJS public entry is incomplete.");',
+    '}',
+    'for (const removedExport of ["serializeTemplateDocument", "createPublishReadyTemplatePayload", "TEMPLATE_SCHEMA_VERSION"]) {',
+    '  if (removedExport in entry) throw new Error("Packed CommonJS entry must not expose " + removedExport + ".");',
+    '}',
+  ].join('\n'))
+  execFileSync(process.execPath, [cjsCheckFile], { cwd: consumerRoot, stdio: 'inherit' })
   const declarations = readFileSync(resolve(installedPackageRoot, 'dist', 'index.d.ts'), 'utf8')
   for (const declaration of ['PrintTemplateStudio', 'PrintPolicy', 'TemplateDocument', 'TemplateRepository']) {
     assert.match(declarations, new RegExp(`\\b${declaration}\\b`), `Packed declarations must expose ${declaration}.`)

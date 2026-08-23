@@ -1,5 +1,7 @@
 # 模板仓储
 
+<div class="docs-meta"><span>保留的原有入口</span><span>教程型示例</span><span>完整契约见 API</span></div>
+
 ## 内置仓储
 
 不传 `repository` 时使用本机模板库：
@@ -67,3 +69,5 @@ const repository = createRestTemplateRepository({
 任意成功的空响应或 JSON 响应都视为删除成功。
 
 仓储和命名空间固定于本次挂载。切换租户时更改组件 `key`，而不是热替换仓储 prop。
+
+完整方法、选项和失败行为见[仓储接口](/api/repository)，多租户挂载策略见[仓储与多租户](/guide/repository-and-tenancy)。

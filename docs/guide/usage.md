@@ -1,5 +1,38 @@
 # 组件使用
 
+本页面向负责把设计器嵌入 Vue 业务系统的开发者。推荐保持业务数据、模板仓储和编辑器状态各自只有一个真源。
+
+<div class="docs-meta"><span>适合：集成开发者</span><span>阅读：10 分钟</span><span>推荐：单向业务数据</span></div>
+
+## 推荐组件结构
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import type {
+  PrintTemplateStudioErrorPayload,
+  PrintTemplateStudioInstance,
+} from '@squirtles331/vue3-plugin-print'
+import { PrintTemplateStudio } from '@squirtles331/vue3-plugin-print'
+import '@squirtles331/vue3-plugin-print/style.css'
+
+const studio = ref<PrintTemplateStudioInstance>()
+
+function handleError(error: PrintTemplateStudioErrorPayload) {
+  console.error(error.code, error.scope, error.message, error.issues)
+}
+</script>
+
+<template>
+  <PrintTemplateStudio
+    ref="studio"
+    :runtime-data="orderData"
+    storage-namespace="sales-order"
+    @error="handleError"
+  />
+</template>
+```
+
 ## 三种运行数据模式
 
 ### 单向业务数据（推荐）
@@ -8,7 +41,7 @@
 <PrintTemplateStudio :runtime-data="orderData" />
 ```
 
-宿主控制业务数据，设计器不会修改它。
+宿主控制业务数据，设计器不会修改它。订单、出库单等生产数据应优先使用此模式。
 
 ### 本机测试数据草稿
 
@@ -16,7 +49,7 @@
 <PrintTemplateStudio storage-namespace="invoice" />
 ```
 
-不传运行数据时，设计器会按模板保存本机测试数据草稿。草稿不会写入模板仓储。
+不传运行数据时，设计器会按模板保存本机测试数据草稿。草稿不会写入模板仓储，也不应作为正式业务数据源。
 
 ### 允许设计器修改宿主状态
 
@@ -80,3 +113,23 @@ function handleStudioError(payload: PrintTemplateStudioErrorPayload) {
 ```
 
 错误事件覆盖模板、导入、仓储、运行数据、预检和打印资源失败。`issues` 保留详细字段路径，便于定位业务数据或模板问题。
+
+生产系统至少应向操作员显示 `message`，并在日志中保留 `code`、`scope` 和 `issues`。错误码与处理建议见[故障排查](/manual/troubleshooting)。
+
+## 能力与兼容边界
+
+- 组件面向 Vue 3.5+；没有 React 或原生 Web Component 入口。
+- 输出依赖当前桌面版 Chrome 或 Edge 的浏览器原生打印。
+- 不支持通用 DOM 打印、PDF/图片导出、静默打印、云打印或 SSR。
+- `repository` 和 `storageNamespace` 在一次挂载期间固定；不要把 prop 热更新当成租户切换机制。
+- 预览与打印使用同一套模板渲染、分页和预检，但实际纸张偏差仍受浏览器与打印机驱动控制。
+
+公开 Props、Events、实例方法和受控模板模式见[组件 API](/api/component)。
+
+## 按需求继续阅读
+
+- 数据更新与一次性打印：[运行数据](/guide/runtime-data)；
+- 宿主持有模板：[受控模板](/guide/controlled-template)；
+- 通过 ref 调用：[实例控制](/guide/instance-control)；
+- 后端保存与租户切换：[仓储与多租户](/guide/repository-and-tenancy)；
+- 生产提示和日志：[错误处理](/guide/errors)。

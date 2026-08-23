@@ -57,7 +57,7 @@
     "docs:preview": "tsx scripts/vitepress.ts preview",
     "pages:build": "tsx scripts/build-pages.ts",
     "preview": "vite preview --config vite.config.ts",
-    "lint": "eslint \"src/**/*.{ts,vue}\" \"test/**/*.ts\" \"scripts/**/*.{ts,mts}\" \"docs/.vitepress/**/*.ts\" \"*.{ts,cts}\"",
+    "lint": "eslint \"src/**/*.{ts,vue}\" \"examples/docs/**/*.{ts,vue}\" \"test/**/*.ts\" \"scripts/**/*.{ts,mts}\" \"docs/.vitepress/**/*.{ts,vue}\" \"*.{ts,cts}\"",
     "typecheck": "vue-tsc --noEmit --project tsconfig.json",
     "test": "vitest run",
     "test:performance": "vitest run test/performance.test.ts",

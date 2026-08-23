@@ -142,7 +142,7 @@ function openPropertiesPanel() {
           <template #icon>
             <PdIcon><Download /></PdIcon>
           </template>
-          导出
+          导出模板
         </PdButton>
         <PdButton class="header-bar__chip" native-type="button" title="管理元素预设" @click="emit('open-presets')">
           预设
