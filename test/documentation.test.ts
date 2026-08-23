@@ -40,6 +40,32 @@ it('documents the named component, one-way runtime data, and host-safe global re
   assert.match(readme, /不会向宿主应用注册设计器内部组件/)
 })
 
+it('keeps the open-source README entry points complete for domestic and GitHub access', () => {
+  const readme = readFileSync('README.md', 'utf8')
+  for (const section of [
+    '访问入口',
+    '为什么使用它',
+    '界面预览',
+    '安装',
+    '快速开始',
+    '文档地图',
+    '典型场景',
+    '兼容性与能力边界',
+    '本地运行演示',
+    '项目开发',
+    '参与贡献',
+  ]) {
+    assert.match(readme, new RegExp(`## ${escapePattern(section)}`), `README must include ${section}.`)
+  }
+  assert.match(readme, /https:\/\/gitee\.com\/songtonngxue\/vue3-plugin-print\/tree\/master\/docs/)
+  assert.match(readme, /https:\/\/gitee\.com\/songtonngxue\/vue3-plugin-print/)
+  assert.match(readme, /https:\/\/squirtles331\.github\.io\/vue3-plugin-print\//)
+  assert.match(readme, /https:\/\/squirtles331\.github\.io\/vue3-plugin-print\/demo\//)
+  assert.match(readme, /http:\/\/localhost:5173/)
+  assert.match(readme, /docs\/public\/manual\/designer-overview\.png/)
+  assert.doesNotMatch(readme, /songtonngxue\.gitee\.io/, 'README must not advertise the unpublished Gitee Pages URL.')
+})
+
 const manualPages = [
   'docs/manual/overview.md',
   'docs/manual/templates-and-pages.md',
