@@ -142,6 +142,7 @@ it('keeps the official-style information architecture and every element referenc
 it('keeps runnable scenario ids, typed examples, and documentation links synchronized', () => {
   const scenarioRegistry = readFileSync('src/demo/scenarioRegistry.ts', 'utf8')
   const config = readFileSync('docs/.vitepress/config.ts', 'utf8')
+  const libraryBuildConfig = readFileSync('tsconfig.build.json', 'utf8')
   const expectedScenarios = [
     'first-print',
     'order-template',
@@ -158,6 +159,8 @@ it('keeps runnable scenario ids, typed examples, and documentation links synchro
   }
   assert.match(readFileSync('src/demo/DemoShell.vue', 'utf8'), /query\.get\('embed'\) === '1'/)
   assert.match(readFileSync('tsconfig.json', 'utf8'), /examples\/docs\/\*\*\/\*\.vue/)
+  assert.match(libraryBuildConfig, /"src\/demo\/\*\*\/\*"/, 'Library declarations must exclude the demo application and its external examples.')
+  assert.doesNotMatch(libraryBuildConfig, /"examples\/docs/, 'Library declarations must not include documentation examples.')
   assert.match(config, /\/recipes\//)
 })
 
