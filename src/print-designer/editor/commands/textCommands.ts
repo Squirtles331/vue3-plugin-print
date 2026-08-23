@@ -1,7 +1,7 @@
-import { getTextPresetDefinition } from '../../core/textFormatting'
 import type { ElementProperties, ElementStyle } from '../../types.js'
 import type { useEditorDocumentStore } from '../stores/documentStore.js'
 import type { EditorCommand } from '../stores/historyStore.js'
+import { getTextPresetDefinition } from '../../core/textFormatting'
 
 type DocumentStore = ReturnType<typeof useEditorDocumentStore>
 const TYPOGRAPHY_TYPES = new Set(['text', 'pageNumber', 'barcode', 'table', 'multiLabel'])

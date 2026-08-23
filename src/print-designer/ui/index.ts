@@ -1,3 +1,4 @@
+import type { App, Component } from 'vue'
 import PdButton from './primitives/PdButton.vue'
 import PdConfirm from './primitives/PdConfirm.vue'
 import PdDialog from './primitives/PdDialog.vue'
@@ -39,4 +40,3 @@ export function registerPrintDesignerUi(app: App): void {
     app.component(name, component)
   }
 }
-import type { App, Component } from 'vue'

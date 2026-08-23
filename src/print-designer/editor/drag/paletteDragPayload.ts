@@ -1,7 +1,7 @@
-import { isElementType } from '../../core/elementFactory.js'
 import type { UnknownRecord } from '../../types.js'
-import { isRecord } from '../../types.js'
 import type { PaletteDragItem } from '../stores/dragStore.js'
+import { isElementType } from '../../core/elementFactory.js'
+import { isRecord } from '../../types.js'
 
 const PALETTE_DRAG_MIME = 'application/x-print-designer-palette-item'
 function normalizePayload(payload: unknown, fallbackType: unknown = '', fallbackLabel = ''): PaletteDragItem | null {

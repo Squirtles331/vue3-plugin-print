@@ -1,3 +1,4 @@
+import type { TemplateElement, UnknownRecord } from '../types.js'
 /**
  * 打印设计器核心状态 (Pinia setup store)
  * 参照还原文档第三节：state + getters + helpers + actions 分片
@@ -5,7 +6,6 @@
  */
 import { cloneDeep, createId } from '../core/clone'
 import { DEFAULT_CANVAS_SIZE, HistoryAction, Unit } from '../core/constants'
-import type { TemplateElement, UnknownRecord } from '../types.js'
 
 interface DesignerPage { id: string, elements: TemplateElement[] }
 interface DesignerGuide { id: string, axis: 'x' | 'y', position: number }

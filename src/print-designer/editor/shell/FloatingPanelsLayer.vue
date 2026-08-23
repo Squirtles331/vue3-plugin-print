@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import ViewSettingsPanel from '../panels/ViewSettingsPanel.vue'
 import type { PanelBounds, PanelName, PanelState } from '../stores/shellStore'
+import ViewSettingsPanel from '../panels/ViewSettingsPanel.vue'
 import { useEditorShellStore } from '../stores/shellStore'
 import FloatingPanelFrame from './FloatingPanelFrame.vue'
 import InsertAssetsPanel from './InsertAssetsPanel.vue'

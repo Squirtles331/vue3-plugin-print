@@ -2,8 +2,8 @@
 const props = defineProps({
   modelValue: { type: [String, Number, Boolean], default: '' },
 })
-type RadioValue = boolean | number | string
 const emit = defineEmits(['update:modelValue', 'change'])
+type RadioValue = boolean | number | string
 function setValue(value: RadioValue): void {
   emit('update:modelValue', value)
   emit('change', value)

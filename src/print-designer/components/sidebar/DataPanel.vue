@@ -7,8 +7,8 @@ const props = withDefaults(defineProps<{ variables?: DataVariable[], searchQuery
   searchQuery: '',
   variant: 'panel',
 })
-const variables = computed(() => props.variables ?? [])
 const emit = defineEmits<{ select: [path: string] }>()
+const variables = computed(() => props.variables ?? [])
 const isEmbedded = computed(() => props.variant === 'embedded')
 const normalizedQuery = computed(() => String(props.searchQuery || '').trim().toLowerCase())
 const variablePath = (variable: DataVariable): string => typeof variable === 'string' ? variable : variable.path

@@ -266,8 +266,5 @@ export function validateElementProperty(type: unknown, source: unknown, key: str
   return null
 }
 export function validateElementProperties(element: TemplateElement): TemplateIssue[] {
-  return getElementPropertyCapabilities(element.type).fields
-    .map(field => ({ field, message: validateElementProperty(element.type, field.source, field.key, readFieldValue(element, field)) }))
-    .filter((result): result is { field: ElementPropertyCapability, message: string } => typeof result.message === 'string')
-    .map(({ field, message }) => ({ path: `${field.source}.${field.key}`, message, severity: 'error' }))
+  return getElementPropertyCapabilities(element.type).fields.map(field => ({ field, message: validateElementProperty(element.type, field.source, field.key, readFieldValue(element, field)) })).filter((result): result is { field: ElementPropertyCapability, message: string } => typeof result.message === 'string').map(({ field, message }) => ({ path: `${field.source}.${field.key}`, message, severity: 'error' }))
 }

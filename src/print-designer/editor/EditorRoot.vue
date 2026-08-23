@@ -1,4 +1,21 @@
 <script setup lang="ts">
+import type {
+  ElementPreset,
+  ElementPresetRepository,
+  PrintElementType,
+  PrintPolicy,
+  PrintTemplateStudioErrorPayload,
+  RuntimeDataDraftRepository,
+  TemplateDocument,
+  TemplateElement,
+  TemplateGroup,
+  TemplateIssue,
+  TemplateLoadResult,
+  TemplateRepository,
+  TemplateResult,
+  UnknownRecord,
+} from '../types.js'
+import type { ObjectPatch } from './stores/documentStore'
 import { cloneDeep } from '../core/clone.js'
 import { collectRuntimeBindingPaths } from '../runtime/bindingPaths.js'
 import { resolveDataPath } from '../runtime/dataResolver.js'
@@ -12,6 +29,7 @@ import { createPublishReadyTemplatePayload, serializeTemplateDocument } from '..
 import { downloadTemplateInterchange, parseTemplateInterchange } from '../template/templateInterchange.js'
 import TemplateLibraryDialog from '../template/TemplateLibraryDialog.vue'
 import { createLocalTemplateRepository } from '../template/templateRepository.js'
+import { isRecord } from '../types.js'
 import { PdMessage, PdMessageBox } from '../ui/feedback.js'
 import { createRemoveObjectsCommand, createUpdateObjectPropsCommand } from './commands/documentCommands.js'
 import { executeEditorCommand } from './commands/executeCommand'
@@ -29,60 +47,108 @@ import { useEditorShellStore } from './stores/shellStore'
 import { useEditorViewportStore } from './stores/viewportStore'
 import WorkspaceRoot from './workspace/WorkspaceRoot.vue'
 
-const props = defineProps({
-  repository: { type: Object, default: null },
-  presetRepository: { type: Object, default: null },
-  runtimeDataRepository: { type: Object, default: null },
-  runtimeData: { type: Object, default: undefined },
-  printPolicy: { type: Object, default: () => ({}) },
+interface EditorRootProps {
+  repository?: TemplateRepository | null
+  presetRepository?: ElementPresetRepository | null
+  runtimeDataRepository?: RuntimeDataDraftRepository | null
+  runtimeData?: UnknownRecord
+  printPolicy?: PrintPolicy
+}
+interface ClipboardContents {
+  objects: TemplateElement[]
+  groups: TemplateGroup[]
+}
+interface SelectionOptions { editable?: boolean }
+interface RuntimeDataUpdateOptions { persist?: boolean, emitChange?: boolean }
+interface LoadTemplateOptions { markAsDirty?: boolean }
+interface ReplaceTemplateOptions extends LoadTemplateOptions { force?: boolean }
+interface TemplateSummary { id: string, name: string, updatedAt: string }
+const props = withDefaults(defineProps<EditorRootProps>(), {
+  repository: null,
+  presetRepository: null,
+  runtimeDataRepository: null,
+  printPolicy: () => ({}),
 })
-const emit = defineEmits(['template-change', 'update:runtimeData', 'error'])
+const emit = defineEmits<{
+  'template-change': [document: TemplateDocument]
+  'update:runtimeData': [data: UnknownRecord]
+  'error': [payload: PrintTemplateStudioErrorPayload]
+}>()
+const SCALAR_BINDING_TYPES = new Set<PrintElementType>(['text', 'image', 'barcode', 'qrcode'])
+const ARRAY_BINDING_TYPES = new Set<PrintElementType>(['table', 'multiLabel'])
 const RuntimePreviewDialog = defineAsyncComponent(() => import('../runtime/RuntimePreviewDialog.vue'))
-const editorRootRef = ref(null)
+const editorRootRef = ref<HTMLElement | null>(null)
 const shellStore = useEditorShellStore()
 const viewportStore = useEditorViewportStore()
 const documentStore = useEditorDocumentStore()
 const previewStore = useEditorPreviewStore()
 const historyStore = useEditorHistoryStore()
 const selectionStore = useEditorSelectionStore()
-const repository = props.repository || createLocalTemplateRepository()
-const presetRepository = props.presetRepository || createLocalElementPresetRepository()
-const runtimeDataRepository = props.runtimeDataRepository || createLocalRuntimeDataDraftRepository()
-const activePrintPolicy = ref(props.printPolicy)
+const repository: TemplateRepository = props.repository || createLocalTemplateRepository()
+const presetRepository: ElementPresetRepository = props.presetRepository || createLocalElementPresetRepository()
+const runtimeDataRepository: RuntimeDataDraftRepository = props.runtimeDataRepository || createLocalRuntimeDataDraftRepository()
+const activePrintPolicy = ref<PrintPolicy>({ ...props.printPolicy })
 const templateLibraryVisible = ref(false)
 const templateLibraryLoading = ref(false)
-const savedTemplates = ref([])
+const savedTemplates = ref<TemplateSummary[]>([])
 const starterCatalogVisible = ref(false)
 const starterTemplates = listStarterTemplates()
 const presetLibraryVisible = ref(false)
-const savedPresets = ref([])
+const savedPresets = ref<ElementPreset[]>([])
 const previewVisible = ref(false)
-const previewDocument = shallowRef(null)
-const hostRuntimeData = ref(props.runtimeData)
+const previewDocument = shallowRef<TemplateDocument | null>(null)
+const hostRuntimeData = ref<UnknownRecord | null | undefined>(props.runtimeData)
 const hasHostRuntimeData = ref(props.runtimeData !== undefined && props.runtimeData !== null)
 let runtimeDataRevision = 0
-let runtimeDraftTimer = null
+let runtimeDraftTimer: number | undefined
 const { statusbarVisible } = storeToRefs(shellStore)
 const { templateModel, templateId, objectsById, currentPage, currentPageGroups, pageWidthMm, pageHeightMm } = storeToRefs(documentStore)
 const { runtimeData: previewRuntimeData } = storeToRefs(previewStore)
 const { selectedIds } = storeToRefs(selectionStore)
 const { allowOverflowDrag } = storeToRefs(viewportStore)
-let elementClipboard = null
-function reportError(scope, error, fallback) {
-  const message = error?.message || fallback
+let elementClipboard: ClipboardContents | null = null
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback
+}
+function isTemplateIssue(value: unknown): value is TemplateIssue {
+  return isRecord(value)
+    && typeof value.path === 'string'
+    && typeof value.message === 'string'
+    && (value.severity === 'warning' || value.severity === 'error')
+}
+function errorIssues(error: unknown): TemplateIssue[] | undefined {
+  if (!isRecord(error) || !Array.isArray(error.issues)) {
+    return undefined
+  }
+  const issues = error.issues.filter(isTemplateIssue)
+  return issues.length === error.issues.length ? issues : undefined
+}
+class TemplateIssuesError extends Error {
+  readonly issues: TemplateIssue[]
+
+  constructor(message: string, issues: TemplateIssue[]) {
+    super(message)
+    this.issues = issues
+  }
+}
+function reportError(scope: string, error: unknown, fallback: string): void {
+  const message = errorMessage(error, fallback)
+  const issues = errorIssues(error)
   PdMessage.error(message)
   emit('error', {
     scope,
     error,
     message,
-    ...(Array.isArray(error?.issues) ? { issues: error.issues } : {}),
+    ...(issues ? { issues } : {}),
   })
 }
-function currentTemplateResult() {
+function currentTemplateResult(): TemplateResult {
   return serializeTemplateDocument(templateModel.value, { id: templateId.value })
 }
-function scheduleRuntimeDataDraftSave(data) {
-  window.clearTimeout(runtimeDraftTimer)
+function scheduleRuntimeDataDraftSave(data: UnknownRecord): void {
+  if (runtimeDraftTimer !== undefined) {
+    window.clearTimeout(runtimeDraftTimer)
+  }
   const templateIdForDraft = templateId.value
   runtimeDraftTimer = window.setTimeout(async () => {
     try {
@@ -111,7 +177,7 @@ async function restoreRuntimeDataForTemplate() {
 }
 watch(templateModel, () => {
   const result = currentTemplateResult()
-  if (result.valid) {
+  if (result.valid && result.document) {
     emit('template-change', result.document)
   }
 }, { flush: 'post' })
@@ -120,7 +186,7 @@ watch(selectedIds, (nextIds) => {
     shellStore.openRightDock('properties')
   }
 })
-function isEditableTarget(target) {
+function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false
   }
@@ -129,7 +195,7 @@ function isEditableTarget(target) {
   }
   return target.isContentEditable
 }
-function deleteSelectedObjects() {
+function deleteSelectedObjects(): boolean {
   const command = createRemoveObjectsCommand(documentStore, expandedSelectedIds())
   if (!command) {
     return false
@@ -138,7 +204,7 @@ function deleteSelectedObjects() {
   selectionStore.clearSelection()
   return true
 }
-function expandedSelectedIds(ids = selectedIds.value) {
+function expandedSelectedIds(ids: readonly string[] = selectedIds.value): string[] {
   const expanded = new Set(ids)
   currentPageGroups.value.forEach((group) => {
     if (group.elementIds?.some(id => expanded.has(id))) {
@@ -147,13 +213,13 @@ function expandedSelectedIds(ids = selectedIds.value) {
   })
   return [...expanded]
 }
-function selectedCurrentPageObjects({ editable = false } = {}) {
+function selectedCurrentPageObjects({ editable = false }: SelectionOptions = {}): TemplateElement[] {
   const pageId = currentPage.value?.id
   return expandedSelectedIds()
     .map(id => objectsById.value[id])
-    .filter(object => object && object.pageId === pageId && (!editable || !object.locked))
+    .filter((object): object is TemplateElement => object !== undefined && object.pageId === pageId && (!editable || !object.locked))
 }
-function copySelectedObjects() {
+function copySelectedObjects(): boolean {
   const objects = selectedCurrentPageObjects()
   if (!objects.length) {
     return false
@@ -165,7 +231,7 @@ function copySelectedObjects() {
   }
   return true
 }
-function pasteCopiedObjects() {
+function pasteCopiedObjects(): boolean {
   if (!elementClipboard?.objects?.length || !currentPage.value) {
     return false
   }
@@ -175,12 +241,15 @@ function pasteCopiedObjects() {
     heightMm: pageHeightMm.value,
   }, { allowOverflow: allowOverflowDrag.value })
   const originalGroups = cloneDeep(currentPageGroups.value)
-  const copiedIds = new Map(elementClipboard.objects.map((object, index) => [object.id, copies[index]?.id]))
+  const copiedIds = new Map<string, string>(elementClipboard.objects.flatMap((object, index) => {
+    const copy = copies[index]
+    return copy ? [[object.id, copy.id]] : []
+  }))
   const copiedGroups = elementClipboard.groups
     .map((group, index) => ({
       id: `${group.id}-copy-${Date.now()}-${index}`,
       name: `${group.name || 'Group'} 副本`,
-      elementIds: group.elementIds.map(id => copiedIds.get(id)).filter(Boolean),
+      elementIds: group.elementIds.map(id => copiedIds.get(id)).filter((id): id is string => id !== undefined),
     }))
     .filter(group => group.elementIds.length >= 2)
   const command = {
@@ -201,13 +270,13 @@ function pasteCopiedObjects() {
   selectionStore.select(copies.map(object => object.id))
   return true
 }
-function nudgeSelection(event) {
+function nudgeSelection(event: KeyboardEvent): boolean {
   const objects = selectedCurrentPageObjects({ editable: true })
   if (!objects.length) {
     return false
   }
   const step = event.altKey ? 0.1 : event.shiftKey ? 10 : 1
-  const deltas = {
+  const deltas: Partial<Record<string, { x: number, y: number }>> = {
     ArrowLeft: { x: -step, y: 0 },
     ArrowRight: { x: step, y: 0 },
     ArrowUp: { x: 0, y: -step },
@@ -217,7 +286,7 @@ function nudgeSelection(event) {
   if (!delta) {
     return false
   }
-  const clamp = (value, size, pageSize) => allowOverflowDrag.value
+  const clamp = (value: number, size: number, pageSize: number): number => allowOverflowDrag.value
     ? +value.toFixed(2)
     : +Math.min(Math.max(0, value), Math.max(0, pageSize - size)).toFixed(2)
   const patches = objects.map(object => ({
@@ -227,12 +296,20 @@ function nudgeSelection(event) {
       y: clamp(object.y + delta.y, object.height, pageHeightMm.value),
     },
   }))
-  executeEditorCommand(historyStore, createPatchTransactionCommand(documentStore, 'Nudge selection', patches))
+  const command = createPatchTransactionCommand(documentStore, 'Nudge selection', patches)
+  if (!command) {
+    return false
+  }
+  executeEditorCommand(historyStore, command)
   return true
 }
 function groupSelectedObjects() {
+  const pageId = currentPage.value?.id
+  if (!pageId) {
+    return false
+  }
   const objects = selectedCurrentPageObjects({ editable: true })
-  const result = createGroupCommand(documentStore, currentPage.value?.id, objects.map(object => object.id))
+  const result = createGroupCommand(documentStore, pageId, objects.map(object => object.id))
   if (!result) {
     return false
   }
@@ -241,16 +318,20 @@ function groupSelectedObjects() {
   return true
 }
 function ungroupSelectedObjects() {
+  const pageId = currentPage.value?.id
+  if (!pageId) {
+    return false
+  }
   const selected = new Set(expandedSelectedIds())
   const groupIds = currentPageGroups.value.filter(group => group.elementIds?.some(id => selected.has(id))).map(group => group.id)
-  const command = createUngroupCommand(documentStore, currentPage.value?.id, groupIds)
+  const command = createUngroupCommand(documentStore, pageId, groupIds)
   if (!command) {
     return false
   }
   executeEditorCommand(historyStore, command)
   return true
 }
-function onWindowKeyDown(event) {
+function onWindowKeyDown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing) {
     return
   }
@@ -275,7 +356,8 @@ function onWindowKeyDown(event) {
     return
   }
   if (modifier && key === 'a') {
-    selectionStore.select((documentStore.pageObjectMap[currentPage.value?.id] || []).filter(Boolean))
+    const pageId = currentPage.value?.id
+    selectionStore.select(pageId ? (documentStore.pageObjectMap[pageId] || []) : [])
     event.preventDefault()
     return
   }
@@ -323,7 +405,7 @@ function onWindowKeyDown(event) {
 async function onNewTemplate() {
   starterCatalogVisible.value = true
 }
-async function onCreateStarter(starterId) {
+async function onCreateStarter(starterId: string): Promise<void> {
   if (documentStore.dirty) {
     try {
       await PdMessageBox.confirm('未保存的修改将丢失，是否继续新建？', '新建模板', { type: 'warning' })
@@ -336,7 +418,7 @@ async function onCreateStarter(starterId) {
     loadTemplateDocument(instantiateStarterTemplate(starterId), { markAsDirty: true })
   }
   catch (error) {
-    PdMessage.error(error?.message || '无法创建起始模板')
+    PdMessage.error(errorMessage(error, '无法创建起始模板'))
     return
   }
   historyStore.reset()
@@ -359,7 +441,7 @@ async function onOpenTemplate() {
   await refreshTemplateLibrary()
   templateLibraryVisible.value = true
 }
-async function onDeleteTemplate(id) {
+async function onDeleteTemplate(id: string): Promise<void> {
   try {
     const removed = await repository.delete(id)
     await refreshTemplateLibrary()
@@ -411,9 +493,9 @@ function onImportTemplate() {
   }, { once: true })
   input.click()
 }
-function onExportTemplate() {
+function onExportTemplate(): void {
   const result = currentTemplateResult()
-  if (!result.valid) {
+  if (!result.valid || !result.document) {
     PdMessage.error(result.issues[0]?.message || '模板校验失败')
     return
   }
@@ -429,14 +511,14 @@ async function refreshPresetLibrary() {
     savedPresets.value = await presetRepository.list()
   }
   catch (error) {
-    PdMessage.error(error?.message || '无法读取元素预设')
+    PdMessage.error(errorMessage(error, '无法读取元素预设'))
   }
 }
 async function onOpenPresets() {
   await refreshPresetLibrary()
   presetLibraryVisible.value = true
 }
-async function onInsertPreset(id) {
+async function onInsertPreset(id: string): Promise<void> {
   try {
     const preset = await presetRepository.get(id)
     if (!preset) {
@@ -451,10 +533,10 @@ async function onInsertPreset(id) {
     PdMessage.success('已插入元素预设')
   }
   catch (error) {
-    PdMessage.error(error?.message || '插入元素预设失败')
+    PdMessage.error(errorMessage(error, '插入元素预设失败'))
   }
 }
-async function onRenamePreset(preset) {
+async function onRenamePreset(preset: ElementPreset): Promise<void> {
   try {
     const { value } = await PdMessageBox.prompt('输入新的预设名称', '重命名元素预设', { inputValue: preset.name, inputPattern: /\S/, inputErrorMessage: '请输入名称' })
     await presetRepository.rename(preset.id, value)
@@ -462,11 +544,11 @@ async function onRenamePreset(preset) {
   }
   catch (error) {
     if (error !== 'cancel' && error !== 'close') {
-      PdMessage.error(error?.message || '重命名元素预设失败')
+      PdMessage.error(errorMessage(error, '重命名元素预设失败'))
     }
   }
 }
-async function onRemovePreset(preset) {
+async function onRemovePreset(preset: ElementPreset): Promise<void> {
   try {
     await PdMessageBox.confirm(`删除预设“${preset.name}”后不可恢复，是否继续？`, '删除元素预设', { type: 'warning' })
     await presetRepository.delete(preset.id)
@@ -474,11 +556,11 @@ async function onRemovePreset(preset) {
   }
   catch (error) {
     if (error !== 'cancel' && error !== 'close') {
-      PdMessage.error(error?.message || '删除元素预设失败')
+      PdMessage.error(errorMessage(error, '删除元素预设失败'))
     }
   }
 }
-async function openTemplate(id) {
+async function openTemplate(id: string): Promise<void> {
   try {
     const document = await repository.get(id)
     if (!document) {
@@ -503,12 +585,12 @@ async function openTemplate(id) {
     PdMessage.success('模板已打开')
   }
   catch (error) {
-    PdMessage.error(error.message || '打开模板失败')
+    PdMessage.error(errorMessage(error, '打开模板失败'))
   }
 }
 async function onSaveTemplate() {
   const result = currentTemplateResult()
-  if (!result.valid) {
+  if (!result.valid || !result.document) {
     PdMessage.error(result.issues[0]?.message || '模板校验失败')
     return
   }
@@ -524,23 +606,26 @@ async function onSaveTemplate() {
 }
 function onPreview() {
   const result = currentTemplateResult()
-  if (!result.valid) {
+  if (!result.valid || !result.document) {
     PdMessage.error(result.issues[0]?.message || '模板校验失败')
     return
   }
   previewDocument.value = result.document
   previewVisible.value = true
 }
-function onBeforeUnload(event) {
+function onBeforeUnload(event: BeforeUnloadEvent): void {
   if (!documentStore.dirty) {
     return
   }
   event.preventDefault()
   event.returnValue = ''
 }
-function onFocusIssue(issue) {
-  const elementId = issue?.elementId
-  const element = elementId ? documentStore.objectsById[elementId] : null
+function onFocusIssue(issue: TemplateIssue): void {
+  const elementId = issue.elementId
+  if (!elementId) {
+    return
+  }
+  const element = documentStore.objectsById[elementId]
   if (!element) {
     return
   }
@@ -557,15 +642,14 @@ function onFocusIssue(issue) {
 }
 async function onPrint() {
   const result = currentTemplateResult()
-  if (!result.valid) {
+  if (!result.valid || !result.document) {
     PdMessage.error(result.issues[0]?.message || '模板校验失败')
     return
   }
   const preflight = validatePrintRuntime(result.document, previewRuntimeData.value, activePrintPolicy.value)
-  if (!preflight.valid) {
+  if (!preflight.valid || !preflight.document) {
     const issue = preflight.issues.find(item => item.severity === 'error') || preflight.issues[0]
-    const error = new Error(issue?.message || '打印预检失败');
-    (error).issues = preflight.issues
+    const error = new TemplateIssuesError(issue?.message || '打印预检失败', preflight.issues)
     onPrintError(error)
     return
   }
@@ -577,13 +661,13 @@ async function onPrint() {
     onPrintError(error)
   }
 }
-function onPrintError(error) {
+function onPrintError(error: unknown): void {
   reportError('print', error, '打印输出失败')
 }
 function onExportPdf() {
   PdMessage.info('PDF 导出不在当前首发范围内。')
 }
-function setRuntimeData(data, { persist = true, emitChange = true } = {}) {
+function setRuntimeData(data: unknown, { persist = true, emitChange = true }: RuntimeDataUpdateOptions = {}): void {
   runtimeDataRevision += 1
   previewStore.setRuntimeData(data)
   documentStore.setVariables(collectRuntimeBindingPaths(previewStore.runtimeData))
@@ -594,39 +678,43 @@ function setRuntimeData(data, { persist = true, emitChange = true } = {}) {
     emit('update:runtimeData', previewStore.runtimeData)
   }
 }
-function setHostRuntimeData(data) {
+function setHostRuntimeData(data: UnknownRecord | null | undefined): void {
   hasHostRuntimeData.value = data !== undefined && data !== null
   hostRuntimeData.value = data
   if (hasHostRuntimeData.value) {
     setRuntimeData(data, { persist: false, emitChange: false })
   }
 }
-function setPrintPolicy(policy) {
-  activePrintPolicy.value = policy && typeof policy === 'object' ? { ...policy } : {}
+function setPrintPolicy(policy: PrintPolicy | null | undefined): void {
+  activePrintPolicy.value = policy ? { ...policy } : {}
 }
-function bindingPatch(element, path) {
-  if (['text', 'image', 'barcode', 'qrcode'].includes(element?.type)) {
+function bindingPatch(element: TemplateElement, path: string): ObjectPatch | null {
+  if (SCALAR_BINDING_TYPES.has(element.type)) {
     return { variable: path }
   }
-  if (['table', 'multiLabel'].includes(element?.type)) {
+  if (ARRAY_BINDING_TYPES.has(element.type)) {
     return { props: { ...(element.props || {}), dataVariable: path } }
   }
   return null
 }
-function onBindPath(path) {
+function onBindPath(path: string): void {
   const [selectedId] = selectedIds.value
   if (selectedIds.value.length !== 1 || !selectedId) {
     PdMessage.warning('请先选择一个可绑定的元素。')
     return
   }
   const element = documentStore.objectsById[selectedId]
+  if (!element) {
+    PdMessage.warning('选中的元素已不存在。')
+    return
+  }
   const resolved = resolveDataPath(previewRuntimeData.value, path)
   if (!resolved.found) {
     PdMessage.warning('字段已不存在，请检查测试数据。')
     return
   }
-  const requiresArray = ['table', 'multiLabel'].includes(element?.type)
-  const requiresScalar = ['text', 'image', 'barcode', 'qrcode'].includes(element?.type)
+  const requiresArray = ARRAY_BINDING_TYPES.has(element.type)
+  const requiresScalar = SCALAR_BINDING_TYPES.has(element.type)
   if (requiresArray && !Array.isArray(resolved.value)) {
     PdMessage.warning('表格和标签仅可绑定数组路径。')
     return
@@ -640,11 +728,16 @@ function onBindPath(path) {
     PdMessage.warning('当前元素不支持运行数据绑定。')
     return
   }
-  executeEditorCommand(historyStore, createUpdateObjectPropsCommand(documentStore, selectedId, patch))
+  const command = createUpdateObjectPropsCommand(documentStore, selectedId, patch)
+  if (!command) {
+    PdMessage.warning('选中的元素已不存在。')
+    return
+  }
+  executeEditorCommand(historyStore, command)
   shellStore.openRightDock('properties')
   PdMessage.success(`已绑定字段：${path}`)
 }
-function loadTemplateDocument(document, options = {}) {
+function loadTemplateDocument(document: TemplateDocument, options: LoadTemplateOptions = {}): TemplateLoadResult {
   const result = documentStore.loadTemplateDocument(document, options)
   if (result.document) {
     runtimeDataRevision += 1
@@ -654,7 +747,7 @@ function loadTemplateDocument(document, options = {}) {
   }
   return result
 }
-async function replaceTemplateDocument(document, options = {}) {
+async function replaceTemplateDocument(document: TemplateDocument, options: ReplaceTemplateOptions = {}): Promise<TemplateLoadResult | null> {
   if (documentStore.dirty && !options.force) {
     try {
       await PdMessageBox.confirm('未保存的修改将丢失，是否继续替换？', '替换模板', { type: 'warning' })
@@ -665,24 +758,23 @@ async function replaceTemplateDocument(document, options = {}) {
   }
   const result = loadTemplateDocument(document, options)
   if (!result.document) {
-    const error = new Error(result.issues?.[0]?.message || '模板版本不受支持。');
-    (error).issues = result.issues
+    const error = new TemplateIssuesError(result.issues[0]?.message || '模板版本不受支持。', result.issues)
     reportError('template.load', error, '模板无法加载')
   }
   return result
 }
-function getTemplateDocument() {
+function getTemplateDocument(): TemplateResult {
   return currentTemplateResult()
 }
 function getPublishReadyTemplatePayload() {
   const result = currentTemplateResult()
   return result.valid ? createPublishReadyTemplatePayload(result.document) : { ...result, payload: null }
 }
-function onWindowWheel(event) {
+function onWindowWheel(event: WheelEvent): void {
   if (!event.ctrlKey) {
     return
   }
-  if (!editorRootRef.value?.contains(event.target)) {
+  if (!(event.target instanceof Node) || !editorRootRef.value?.contains(event.target)) {
     return
   }
   event.preventDefault()
@@ -710,7 +802,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('wheel', onWindowWheel)
   window.removeEventListener('keydown', onWindowKeyDown)
   window.removeEventListener('beforeunload', onBeforeUnload)
-  window.clearTimeout(runtimeDraftTimer)
+  if (runtimeDraftTimer !== undefined) {
+    window.clearTimeout(runtimeDraftTimer)
+  }
 })
 defineExpose({ setRuntimeData, setHostRuntimeData, setPrintPolicy, getTemplateDocument, getPublishReadyTemplatePayload, loadTemplateDocument, replaceTemplateDocument, print: onPrint })
 </script>

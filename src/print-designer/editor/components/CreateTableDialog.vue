@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { DEFAULT_CUSTOM_TABLE_INSERT_ROW_COUNT, DEFAULT_TABLE_INSERT_COLUMN_COUNT, DEFAULT_TABLE_INSERT_MODE, DEFAULT_TABLE_INSERT_ROW_COUNT, TABLE_INSERT_MODES } from '../../core/tableInsertBuilder.js'
 import type { TableInsertMode } from '../../core/tableInsertBuilder.js'
+import { DEFAULT_CUSTOM_TABLE_INSERT_ROW_COUNT, DEFAULT_TABLE_INSERT_COLUMN_COUNT, DEFAULT_TABLE_INSERT_MODE, DEFAULT_TABLE_INSERT_ROW_COUNT, TABLE_INSERT_MODES } from '../../core/tableInsertBuilder.js'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdDialog from '../../ui/primitives/PdDialog.vue'
 import PdInputNumber from '../../ui/primitives/PdInputNumber.vue'
@@ -13,8 +13,8 @@ const props = defineProps({
     default: false,
   },
 })
-export interface CreateTableResult { mode: TableInsertMode, columnCount: number, rowCount: number }
 const emit = defineEmits<{ confirm: [result: CreateTableResult], cancel: [] }>()
+export interface CreateTableResult { mode: TableInsertMode, columnCount: number, rowCount: number }
 const mode = ref<TableInsertMode>(DEFAULT_TABLE_INSERT_MODE)
 const columnCount = ref(DEFAULT_TABLE_INSERT_COLUMN_COUNT)
 const rowCount = ref(DEFAULT_TABLE_INSERT_ROW_COUNT)

@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import type { PaletteItem } from '../../mock/palette.js'
+import type { EditorPageState, TemplateElement, UnknownRecord } from '../../types.js'
+import type { LayerAction } from '../commands/layoutCommands.js'
+import type { EditorCommand } from '../stores/historyStore'
 import InsertPanel from '../../components/sidebar/InsertPanel.vue'
 import LayersPanel from '../../components/sidebar/LayersPanel.vue'
 import PagesPanel from '../../components/sidebar/PagesPanel.vue'
-import type { PaletteItem } from '../../mock/palette.js'
-import type { EditorPageState, TemplateElement, UnknownRecord } from '../../types.js'
 import { createRemoveObjectsCommand, createUpdateObjectPropsCommand } from '../commands/documentCommands.js'
 import { executeEditorCommand } from '../commands/executeCommand.js'
-import type { LayerAction } from '../commands/layoutCommands.js'
 import { createDuplicateCommand, createDuplicateObjects, createReorderObjectCommand } from '../commands/layoutCommands.js'
 import { createAddPageCommand, createDuplicatePageCommand, createMovePageCommand, createRemovePageCommand, createRenamePageCommand } from '../commands/pageCommands.js'
 import { writePaletteDragPayload } from '../drag/paletteDragPayload.js'
@@ -14,7 +15,6 @@ import RuntimeDataPanel from '../panels/RuntimeDataPanel.vue'
 import { useEditorDocumentStore } from '../stores/documentStore'
 import { useEditorDragStore } from '../stores/dragStore'
 import { useEditorHistoryStore } from '../stores/historyStore'
-import type { EditorCommand } from '../stores/historyStore'
 import { useEditorPreviewStore } from '../stores/previewStore.js'
 import { useEditorSelectionStore } from '../stores/selectionStore'
 import { useEditorShellStore } from '../stores/shellStore'
@@ -30,8 +30,8 @@ const props = defineProps({
     default: '',
   },
 })
+const emit = defineEmits<{ 'bind': [path: string], 'runtime-data': [data: UnknownRecord] }>()
 type Layer = Pick<TemplateElement, 'id' | 'name' | 'type' | 'locked' | 'visible' | 'printable' | 'zIndex'>
-const emit = defineEmits<{ bind: [path: string], 'runtime-data': [data: UnknownRecord] }>()
 const documentStore = useEditorDocumentStore()
 const dragStore = useEditorDragStore()
 const historyStore = useEditorHistoryStore()

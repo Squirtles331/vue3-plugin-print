@@ -1,9 +1,9 @@
 import type { TemplateElement } from '../../types.js'
+import type { ObjectPatch } from '../stores/documentStore.js'
 import { cloneDeep } from '../../core/clone.js'
 import { createElement, isElementType } from '../../core/elementFactory.js'
 
 type ObjectMap = Record<string, TemplateElement>
-type ObjectPatch = Partial<TemplateElement>
 export interface ObjectPatchEntry { id: string, patch: ObjectPatch }
 interface PageBounds { widthMm?: number, heightMm?: number }
 export type Alignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'

@@ -1,3 +1,5 @@
+import type { Component } from 'vue'
+import type { PrintElementType } from '../types.js'
 import { ELEMENT_PALETTE } from '../core/elementFactory'
 import { Collection, CopyDocument, Document, Grid, Picture, Postcard, Tickets } from '../ui/icons.js'
 
@@ -23,5 +25,3 @@ export const paletteItems: PaletteItem[] = ELEMENT_PALETTE.map(item => ({
   ...item,
   icon: iconMap[item.type] || asRawIcon(Collection),
 }))
-import type { Component } from 'vue'
-import type { PrintElementType } from '../types.js'

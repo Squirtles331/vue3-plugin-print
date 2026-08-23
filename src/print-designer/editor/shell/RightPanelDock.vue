@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import StructurePanel from '../../components/inspector/StructurePanel.vue'
 import type { Component } from 'vue'
+import type { RightPanelName } from '../stores/shellStore'
+import StructurePanel from '../../components/inspector/StructurePanel.vue'
 import { Clock, DataLine, Files, Setting, View } from '../../ui/icons.js'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdIcon from '../../ui/primitives/PdIcon.vue'
@@ -11,7 +12,6 @@ import PageSettingsPanel from '../panels/PageSettingsPanel.vue'
 import ViewSettingsPanel from '../panels/ViewSettingsPanel.vue'
 import { useEditorDocumentStore } from '../stores/documentStore'
 import { useEditorSelectionStore } from '../stores/selectionStore'
-import type { RightPanelName } from '../stores/shellStore'
 import { useEditorShellStore } from '../stores/shellStore'
 
 const emit = defineEmits(['bind'])

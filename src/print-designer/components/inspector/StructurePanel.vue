@@ -6,9 +6,9 @@ const props = withDefaults(defineProps<{ layers?: Layer[], selectedIds?: string[
   layers: () => [],
   selectedIds: () => [],
 })
+const emit = defineEmits<{ select: [id: string] }>()
 const layers = computed(() => props.layers ?? [])
 const selectedIds = computed(() => props.selectedIds ?? [])
-const emit = defineEmits<{ select: [id: string] }>()
 const visibleCount = computed(() => props.layers.filter(layer => layer.visible !== false).length)
 const lockedCount = computed(() => props.layers.filter(layer => layer.locked).length)
 </script>

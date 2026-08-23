@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { FONT_FAMILY_OPTIONS, FONT_SIZE_OPTIONS, LINE_HEIGHT_OPTIONS, TEXT_PRESET_OPTIONS } from '../../core/textFormatting'
 import type { ElementStyle } from '../../types.js'
+import type { EditorCommand } from '../stores/historyStore'
+import { FONT_FAMILY_OPTIONS, FONT_SIZE_OPTIONS, LINE_HEIGHT_OPTIONS, TEXT_PRESET_OPTIONS } from '../../core/textFormatting'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdOption from '../../ui/primitives/PdOption.vue'
 import PdSelect from '../../ui/primitives/PdSelect.vue'
@@ -8,7 +9,6 @@ import { executeEditorCommand } from '../commands/executeCommand'
 import { createApplyTextPresetCommand, createUpdateTextFormattingCommand } from '../commands/textCommands'
 import { useEditorDocumentStore } from '../stores/documentStore'
 import { useEditorHistoryStore } from '../stores/historyStore'
-import type { EditorCommand } from '../stores/historyStore'
 import { useEditorSelectionStore } from '../stores/selectionStore'
 
 const TYPOGRAPHY_TYPES = new Set(['text', 'pageNumber', 'barcode', 'table', 'multiLabel'])

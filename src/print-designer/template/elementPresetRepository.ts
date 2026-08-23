@@ -1,6 +1,6 @@
-import { createElement, isElementType } from '../core/elementFactory.js'
 import type { ElementOverrides } from '../core/elementRegistry.js'
-import type { ElementPreset, ElementPresetBlueprint, ElementPresetRepository, PrintElementType, TemplateElement, UnknownRecord } from '../types.js'
+import type { ElementPreset, ElementPresetBlueprint, ElementPresetRepository, TemplateElement } from '../types.js'
+import { createElement, isElementType } from '../core/elementFactory.js'
 import { isRecord } from '../types.js'
 
 const DEFAULT_STORAGE_KEY = 'print-template-studio:element-presets:v1'

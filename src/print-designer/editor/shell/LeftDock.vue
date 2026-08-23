@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { CollectionTag, DataLine, Document, Files, Search } from '../../ui/icons.js'
 import type { Component } from 'vue'
+import type { LeftPanelName } from '../stores/shellStore'
+import { CollectionTag, DataLine, Document, Files, Search } from '../../ui/icons.js'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdIcon from '../../ui/primitives/PdIcon.vue'
 import PdInput from '../../ui/primitives/PdInput.vue'
 import { useEditorDocumentStore } from '../stores/documentStore'
-import type { LeftPanelName } from '../stores/shellStore'
 import { useEditorShellStore } from '../stores/shellStore'
 import InsertAssetsPanel from './InsertAssetsPanel.vue'
 

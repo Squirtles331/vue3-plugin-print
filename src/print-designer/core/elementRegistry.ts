@@ -1,4 +1,5 @@
 import type { ElementStyle, PrintElementType, TemplateElement } from '../types.js'
+import type { InspectorSchema } from './elementInspectorSchemas'
 import { BARCODE_FORMATS, ElementType, PAGE_NUMBER_FORMATS, QRCODE_ECC_LEVELS } from './constants'
 import { BARCODE_INSPECTOR_SCHEMA, CIRCLE_INSPECTOR_SCHEMA, IMAGE_INSPECTOR_SCHEMA, LINE_INSPECTOR_SCHEMA, MULTI_LABEL_INSPECTOR_SCHEMA, PAGE_NUMBER_INSPECTOR_SCHEMA, QRCODE_INSPECTOR_SCHEMA, RECT_INSPECTOR_SCHEMA, TABLE_INSPECTOR_SCHEMA, TEXT_INSPECTOR_SCHEMA } from './elementInspectorSchemas'
 import { buildTableInsertOverrides } from './tableInsertBuilder'
@@ -7,7 +8,7 @@ export type ElementOverrides = Partial<TemplateElement>
 export interface ElementDefinition {
   label: string
   createDefaults: () => ElementOverrides
-  inspectorSchema: unknown
+  inspectorSchema: InspectorSchema
   interactionPolicy: 'box'
   renderer: PrintElementType
 }

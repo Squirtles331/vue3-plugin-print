@@ -11,8 +11,6 @@ const props = withDefaults(defineProps<{ pages?: EditorPageState[], searchQuery?
   searchQuery: '',
   showActions: false,
 })
-const pages = computed(() => props.pages ?? [])
-type PageMoveDirection = 'up' | 'down'
 const emit = defineEmits<{
   select: [page: EditorPageState]
   create: []
@@ -21,6 +19,8 @@ const emit = defineEmits<{
   rename: [payload: { page: EditorPageState, title: string }]
   move: [payload: { page: EditorPageState, direction: PageMoveDirection }]
 }>()
+const pages = computed(() => props.pages ?? [])
+type PageMoveDirection = 'up' | 'down'
 const filteredPages = computed(() => {
   const query = String(props.searchQuery || '').trim().toLowerCase()
   if (!query) {

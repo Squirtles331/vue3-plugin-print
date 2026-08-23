@@ -1,4 +1,3 @@
-import { validateTemplateDocument } from '../template/templateDocument.js'
 import type {
   NormalizedPrintPolicy,
   PrintPolicy,
@@ -9,6 +8,7 @@ import type {
   TemplateIssue,
   UnknownRecord,
 } from '../types.js'
+import { validateTemplateDocument } from '../template/templateDocument.js'
 import { isRecord } from '../types.js'
 import { resolveRuntimeTemplate } from './dataResolver.js'
 
@@ -62,7 +62,7 @@ function collectCompletenessIssues(document: TemplateDocument, runtimeDocument: 
     top: Number(margin.top) || 0,
     right: width - (Number(margin.right) || 0),
     bottom: height - (Number(margin.bottom) || 0),
-  };
+  }
   runtimeDocument?.pages.forEach((page, pageIndex) => {
     page.elements.forEach((element, elementIndex) => {
       if (!printable(element)) {

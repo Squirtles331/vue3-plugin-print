@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { executeEditorCommand } from '../commands/executeCommand.js'
 import type { Alignment, Axis } from '../commands/layoutCommands.js'
+import type { EditorCommand } from '../stores/historyStore.js'
+import { executeEditorCommand } from '../commands/executeCommand.js'
 import { createAlignmentPatches, createDistributionPatches, createDuplicateCommand, createDuplicateObjects, createOrderIds, createOrderTransactionCommand, createPatchTransactionCommand, getEditableSelection } from '../commands/layoutCommands.js'
 import { useEditorDocumentStore } from '../stores/documentStore.js'
 import { useEditorHistoryStore } from '../stores/historyStore.js'
-import type { EditorCommand } from '../stores/historyStore.js'
 import { useEditorSelectionStore } from '../stores/selectionStore.js'
 import { useEditorViewportStore } from '../stores/viewportStore.js'
 

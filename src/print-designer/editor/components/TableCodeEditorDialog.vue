@@ -26,7 +26,7 @@ const props = defineProps({
     default: 'json',
   },
 })
-const emit = defineEmits<{ 'update:modelValue': [value: string], 'update:visible': [visible: boolean], save: [], cancel: [] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: string], 'update:visible': [visible: boolean], 'save': [], 'cancel': [] }>()
 const editorHost = ref<HTMLDivElement | null>(null)
 const languageLabel = computed(() => (props.language === 'javascript' ? 'JAVASCRIPT' : 'JSON'))
 let editorView: EditorView | null = null

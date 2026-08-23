@@ -7,8 +7,8 @@ import { printRuntimeDocument } from './print.js'
 import RuntimeDocument from './RuntimeDocument.vue'
 
 const props = withDefaults(defineProps<{ visible?: boolean, document?: TemplateDocument | null, initialData?: UnknownRecord, printPolicy?: { allowIncomplete?: boolean } }>(), { visible: false, document: null, initialData: () => ({}), printPolicy: () => ({}) })
-const visible = computed(() => props.visible ?? false)
 const emit = defineEmits(['update:visible', 'print-error', 'focus-issue'])
+const visible = computed(() => props.visible ?? false)
 const runtimeData = computed(() => props.initialData && typeof props.initialData === 'object' && !Array.isArray(props.initialData) ? props.initialData : {})
 const runtimeDataText = computed(() => JSON.stringify(runtimeData.value, null, 2))
 const parseError = computed(() => '')

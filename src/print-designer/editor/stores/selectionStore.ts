@@ -1,12 +1,12 @@
 import type { TemplateGroup } from '../../types.js'
 
-type SelectionSection = 'body' | 'footer'
+export type SelectionSection = 'body' | 'footer'
 interface TableSelectionInputCell {
   rowIndex?: unknown
   colField?: unknown
   section?: unknown
 }
-interface SelectedTableCell {
+export interface SelectedTableCell {
   rowIndex: number
   colField: string
   section: SelectionSection

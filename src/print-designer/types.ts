@@ -122,6 +122,25 @@ export interface TemplateElement extends UnknownRecord {
   props: ElementProperties
   style: ElementStyle
 }
+export type TemplateElementPatch = Partial<Pick<TemplateElement, | 'content'
+  | 'editorHints'
+  | 'height'
+  | 'id'
+  | 'locked'
+  | 'name'
+  | 'pageId'
+  | 'printable'
+  | 'props'
+  | 'repeatPerPage'
+  | 'rotation'
+  | 'style'
+  | 'type'
+  | 'variable'
+  | 'visible'
+  | 'width'
+  | 'x'
+  | 'y'
+  | 'zIndex'>>
 export interface TemplateGroup {
   id: string
   name: string
@@ -223,9 +242,9 @@ export interface PaginatedRuntimeDocument {
   pages: PaginatedRuntimePage[]
   pageCount: number
 }
-export type RuntimeTemplateResult =
-  | { document: RuntimeTemplateDocument, issues: TemplateIssue[] }
-  | { document: null, issues: TemplateIssue[] }
+export type RuntimeTemplateResult
+  = | { document: RuntimeTemplateDocument, issues: TemplateIssue[] }
+    | { document: null, issues: TemplateIssue[] }
 export interface NormalizedPrintPolicy {
   allowIncomplete: boolean
 }

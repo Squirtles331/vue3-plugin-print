@@ -1,4 +1,4 @@
-import type { TemplateDocument, TemplateIssue, TemplateRepository, UnknownRecord } from '../types.js'
+import type { TemplateDocument, TemplateIssue, TemplateRepository } from '../types.js'
 import { isRecord } from '../types.js'
 import { createBlankTemplateDocument, serializeTemplateDocument, validateTemplateDocument } from './templateDocument.js'
 
@@ -134,7 +134,7 @@ export function createRestTemplateRepository({ baseUrl, fetchImpl = globalThis.f
   const request = async (path: string, options: RequestInit = {}): Promise<unknown> => {
     let response: Response
     try {
-      const headers = new Headers({ Accept: 'application/json', 'Content-Type': 'application/json', ...getHeaders() })
+      const headers = new Headers({ 'Accept': 'application/json', 'Content-Type': 'application/json', ...getHeaders() })
       new Headers(options.headers).forEach((value, name) => headers.set(name, value))
       response = await fetchImpl(`${normalizedBaseUrl}${path}`, {
         ...options,

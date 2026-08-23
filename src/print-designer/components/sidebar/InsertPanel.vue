@@ -8,7 +8,7 @@ const props = withDefaults(defineProps<{ palette?: PaletteItem[], searchQuery?: 
   searchQuery: '',
 })
 defineEmits<{
-  insert: [item: PaletteItem]
+  'insert': [item: PaletteItem]
   'palette-dragstart': [payload: [PaletteItem, DragEvent]]
   'palette-dragend': [event: DragEvent]
 }>()

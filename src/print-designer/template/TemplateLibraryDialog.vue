@@ -12,10 +12,10 @@ interface TemplateSummary {
 }
 
 const props = withDefaults(defineProps<{ visible?: boolean, templates?: TemplateSummary[], loading?: boolean }>(), { visible: false, templates: () => [], loading: false })
+const emit = defineEmits<{ 'update:visible': [visible: boolean], 'refresh': [], 'select': [id: string], 'remove': [id: string], 'clear': [] }>()
 const visible = computed(() => props.visible ?? false)
 const templates = computed(() => props.templates ?? [])
 const loading = computed(() => props.loading ?? false)
-const emit = defineEmits<{ 'update:visible': [visible: boolean], refresh: [], select: [id: string], remove: [id: string], clear: [] }>()
 const searchQuery = shallowRef('')
 const filteredTemplates = computed(() => {
   const query = String(searchQuery.value || '').trim().toLowerCase()

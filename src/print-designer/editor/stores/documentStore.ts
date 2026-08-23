@@ -1,4 +1,4 @@
-import type { EditorPageSnapshot, EditorPageState, TemplateElement, TemplateGroup, TemplateLoadResult, UnknownRecord } from '../../types.js'
+import type { EditorPageSnapshot, EditorPageState, TemplateElement, TemplateElementPatch, TemplateGroup, TemplateLoadResult, UnknownRecord } from '../../types.js'
 import { cloneDeep, createId } from '../../core/clone.js'
 import { pageCards } from '../../mock/pages'
 import { paletteItems } from '../../mock/palette'
@@ -12,7 +12,7 @@ const DEFAULT_PAPER_PRESET = getPaperPreset(DEFAULT_PAPER_KEY)
 type Layer = Pick<TemplateElement, 'id' | 'name' | 'type' | 'locked' | 'visible' | 'printable' | 'zIndex'>
 type PageObjectMap = Record<string, string[]>
 type ObjectMap = Record<string, TemplateElement>
-export type ObjectPatch = Partial<TemplateElement>
+export type ObjectPatch = TemplateElementPatch
 interface ObjectPatchEntry { id: string, patch: ObjectPatch }
 type ReorderAction = 'bringForward' | 'sendBackward' | 'bringToFront' | 'sendToBack'
 type MarginPatch = Partial<{ top: unknown, right: unknown, bottom: unknown, left: unknown }>

@@ -17,11 +17,11 @@ const props = defineProps({
 })
 const emit = defineEmits<{
   'update:modelValue': [value: string]
-  input: [value: string]
-  change: [value: string]
-  clear: []
-  click: [event: MouseEvent]
-  blur: [event: FocusEvent]
+  'input': [value: string]
+  'change': [value: string]
+  'clear': []
+  'click': [event: MouseEvent]
+  'blur': [event: FocusEvent]
 }>()
 const attrs = useAttrs()
 const isTextarea = computed(() => props.type === 'textarea')

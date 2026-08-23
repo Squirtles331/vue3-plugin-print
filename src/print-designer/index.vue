@@ -10,12 +10,12 @@ import type {
   TemplateResult,
   UnknownRecord,
 } from './types.js'
-import { isRecord } from './types.js'
 import EditorRoot from './editor/EditorRoot.vue'
 import { createLocalElementPresetRepository } from './template/elementPresetRepository.js'
 import { createLocalRuntimeDataDraftRepository } from './template/runtimeDataDraftRepository.js'
 import { serializeTemplateDocument } from './template/templateDocument.js'
 import { createLocalTemplateRepository } from './template/templateRepository.js'
+import { isRecord } from './types.js'
 import { registerPrintDesignerUi } from './ui/index.js'
 
 defineOptions({ name: 'PrintTemplateStudio' })
@@ -26,13 +26,6 @@ const props = withDefaults(defineProps<PrintTemplateStudioProps>(), {
   height: 720,
   printPolicy: () => ({}),
 })
-type PublishReadyTemplateResult = TemplateResult & { payload?: TemplateDocument | null }
-type EditorRootInstance = NonNullable<InstanceType<typeof EditorRoot>>
-interface StorageKeys {
-  templates: string
-  presets: string
-  runtimeDataDrafts: string
-}
 const emit = defineEmits<{
   'update:template': [document: TemplateDocument]
   'update:runtimeData': [data: UnknownRecord]
@@ -40,6 +33,13 @@ const emit = defineEmits<{
   'error': [payload: PrintTemplateStudioErrorPayload]
   'ready': [root: EditorRootInstance]
 }>()
+type PublishReadyTemplateResult = TemplateResult & { payload?: TemplateDocument | null }
+type EditorRootInstance = NonNullable<InstanceType<typeof EditorRoot>>
+interface StorageKeys {
+  templates: string
+  presets: string
+  runtimeDataDrafts: string
+}
 const mountTargetRef = ref<HTMLElement | null>(null)
 let editorApp: App<Element> | null = null
 let editorRoot: EditorRootInstance | null = null

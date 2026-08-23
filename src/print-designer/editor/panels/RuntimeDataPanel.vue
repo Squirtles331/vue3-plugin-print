@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import type { UnknownRecord } from '../../types.js'
 import DataPanel from '../../components/sidebar/DataPanel.vue'
 import { describeRuntimeBindingPaths } from '../../runtime/bindingPaths.js'
-import type { UnknownRecord } from '../../types.js'
 import { isRecord } from '../../types.js'
 import PdButton from '../../ui/primitives/PdButton.vue'
 import PdInput from '../../ui/primitives/PdInput.vue'

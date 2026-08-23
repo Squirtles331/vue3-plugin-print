@@ -7,9 +7,9 @@ import PdDialog from '../ui/primitives/PdDialog.vue'
 import PdInput from '../ui/primitives/PdInput.vue'
 
 const props = withDefaults(defineProps<{ visible?: boolean, templates?: StarterTemplateCatalogItem[] }>(), { visible: false, templates: () => [] })
+const emit = defineEmits<{ 'update:visible': [visible: boolean], 'create': [id: string] }>()
 const visible = computed(() => props.visible ?? false)
 const templates = computed(() => props.templates ?? [])
-const emit = defineEmits<{ 'update:visible': [visible: boolean], create: [id: string] }>()
 const selectedCategory = ref('')
 const selectedId = ref('')
 const searchQuery = shallowRef('')

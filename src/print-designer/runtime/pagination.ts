@@ -1,5 +1,5 @@
-import { shouldRenderTableCell, tableCellRowSpan, tableRowHeight } from '../core/tableModel.js'
 import type { PaginatedRuntimeDocument, RuntimeTemplateDocument, RuntimeTemplateElement, RuntimeTemplatePage } from '../types.js'
+import { shouldRenderTableCell, tableCellRowSpan, tableRowHeight } from '../core/tableModel.js'
 import { isRecord } from '../types.js'
 
 function availableTableBodyHeight(element: RuntimeTemplateElement): number {

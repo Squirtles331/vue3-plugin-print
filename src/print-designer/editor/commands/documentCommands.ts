@@ -1,7 +1,7 @@
-import { cloneDeep } from '../../core/clone.js'
 import type { TemplateElement, TemplateGroup } from '../../types.js'
 import type { ObjectPatch, useEditorDocumentStore } from '../stores/documentStore.js'
 import type { EditorCommand } from '../stores/historyStore.js'
+import { cloneDeep } from '../../core/clone.js'
 
 type DocumentStore = ReturnType<typeof useEditorDocumentStore>
 export function createAddObjectCommand(documentStore: DocumentStore, object: TemplateElement): EditorCommand {

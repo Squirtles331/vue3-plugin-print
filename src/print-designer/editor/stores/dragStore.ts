@@ -1,5 +1,5 @@
-import { isElementType } from '../../core/elementFactory.js'
 import type { PrintElementType, UnknownRecord } from '../../types.js'
+import { isElementType } from '../../core/elementFactory.js'
 import { isRecord } from '../../types.js'
 
 export interface PaletteDragItem {

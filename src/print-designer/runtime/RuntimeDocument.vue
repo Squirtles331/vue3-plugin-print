@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
-import { normalizeTableColumns, shouldRenderTableCell, tableCellColSpan, tableCellDisplayValue, tableCellRowSpan, tableCellStyle as tableDescriptorStyle, tableRowHeight } from '../core/tableModel.js'
 import type { TableColumn } from '../core/tableModel.js'
-import { formatTableSummaryCell } from '../core/tableSummary.js'
 import type { PaginatedRuntimePage, RuntimeResolvedValue, RuntimeTemplateElement, TemplateDocument, UnknownRecord } from '../types.js'
+import { normalizeTableColumns, shouldRenderTableCell, tableCellColSpan, tableCellDisplayValue, tableCellRowSpan, tableCellStyle as tableDescriptorStyle, tableRowHeight } from '../core/tableModel.js'
+import { formatTableSummaryCell } from '../core/tableSummary.js'
 import { isRecord } from '../types.js'
 import { resolveRuntimeTemplate } from './dataResolver.js'
 import { createRuntimePageStyle, hasRuntimePrintMarks } from './pageStyle.js'

@@ -4,12 +4,12 @@ const props = defineProps({
   value: { type: [String, Number, Boolean], required: true },
   disabled: { type: Boolean, default: false },
 })
+const emit = defineEmits(['update:modelValue', 'change'])
 type RadioValue = boolean | number | string
 interface RadioGroupContext {
   props: { modelValue: RadioValue }
   setValue: (value: RadioValue) => void
 }
-const emit = defineEmits(['update:modelValue', 'change'])
 const group = inject<RadioGroupContext | null>('pdRadioGroup', null)
 const currentValue = computed(() => (group ? group.props.modelValue : props.modelValue))
 const checked = computed(() => currentValue.value === props.value)

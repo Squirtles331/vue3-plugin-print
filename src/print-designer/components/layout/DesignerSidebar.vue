@@ -14,16 +14,22 @@ import SidebarTabs from '../sidebar/SidebarTabs.vue'
 interface SidebarTab { key: string, label: string, icon: Component }
 interface SidebarSection { key: string, eyebrow: string, title: string }
 type Layer = Pick<TemplateElement, 'id' | 'name' | 'type' | 'locked' | 'visible' | 'printable' | 'zIndex'>
-const EMPTY_SECTION: SidebarSection = { key: '', eyebrow: '', title: '' }
 const props = withDefaults(defineProps<{ tabs?: SidebarTab[], sections?: SidebarSection[], palette?: PaletteItem[], pages?: EditorPageState[], layers?: Layer[], variables?: string[], initialTab?: string }>(), {
-  tabs: () => [], sections: () => [], palette: () => [], pages: () => [], layers: () => [], variables: () => [], initialTab: 'insert',
+  tabs: () => [],
+  sections: () => [],
+  palette: () => [],
+  pages: () => [],
+  layers: () => [],
+  variables: () => [],
+  initialTab: 'insert',
 })
+const emit = defineEmits<{ 'palette-dragstart': [item: PaletteItem, event: DragEvent], 'tab-change': [tab: string] }>()
+const EMPTY_SECTION: SidebarSection = { key: '', eyebrow: '', title: '' }
 const tabs = computed(() => props.tabs ?? [])
 const palette = computed(() => props.palette ?? [])
 const pages = computed(() => props.pages ?? [])
 const layers = computed(() => props.layers ?? [])
 const variables = computed(() => props.variables ?? [])
-const emit = defineEmits<{ 'palette-dragstart': [item: PaletteItem, event: DragEvent], 'tab-change': [tab: string] }>()
 const documentStore = useEditorDocumentStore()
 const selectionStore = useEditorSelectionStore()
 const activeTab = ref(props.initialTab)

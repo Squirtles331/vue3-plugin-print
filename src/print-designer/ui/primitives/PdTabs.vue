@@ -3,12 +3,12 @@ const props = defineProps({
   modelValue: { type: String, default: '' },
   stretch: { type: Boolean, default: false },
 })
+const emit = defineEmits<{ 'update:modelValue': [name: string], 'change': [name: string] }>()
 interface TabRegistration { name: string, label: string }
 interface TabsContext {
   activeName: ComputedRef<string>
   registerTab: (tab: TabRegistration) => void
 }
-const emit = defineEmits<{ 'update:modelValue': [name: string], change: [name: string] }>()
 const tabs = shallowRef<TabRegistration[]>([])
 const tabsClass = computed(() => ['pd-tabs', { 'pd-tabs--stretch': props.stretch }])
 function setActive(name: string): void {

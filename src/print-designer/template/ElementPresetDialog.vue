@@ -4,9 +4,9 @@ import PdButton from '../ui/primitives/PdButton.vue'
 import PdDialog from '../ui/primitives/PdDialog.vue'
 
 const props = withDefaults(defineProps<{ visible?: boolean, presets?: ElementPreset[] }>(), { visible: false, presets: () => [] })
+const emit = defineEmits<{ 'update:visible': [visible: boolean], 'insert': [id: string], 'rename': [preset: ElementPreset], 'remove': [preset: ElementPreset] }>()
 const visible = computed(() => props.visible ?? false)
 const presets = computed(() => props.presets ?? [])
-const emit = defineEmits<{ 'update:visible': [visible: boolean], insert: [id: string], rename: [preset: ElementPreset], remove: [preset: ElementPreset] }>()
 const TYPE_LABELS: Record<PrintElementType, string> = { text: '文本', image: '图片', table: '表格', barcode: '条码', qrcode: '二维码', pageNumber: '页码', line: '线条', rect: '矩形', circle: '圆形', multiLabel: '多标签' }
 function typeLabel(type: PrintElementType): string { return TYPE_LABELS[type] ?? type }
 </script>

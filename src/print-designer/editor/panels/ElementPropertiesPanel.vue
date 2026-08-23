@@ -1,10 +1,19 @@
 <script setup lang="ts">
+import type { InspectorField, InspectorFieldControl, InspectorSection } from '../../core/elementInspectorSchemas'
+import type { ElementPropertyCapability, ElementPropertySource } from '../../core/propertyCapabilities.js'
+import type { TableCellStyle, TableCellStyleKey, TableColumn, TableRow, TableSection } from '../../core/tableModel.js'
+import type { ElementProperties, PrintElementType, TemplateElement, UnknownRecord } from '../../types.js'
+import type { UpdateObjectPropsCommand } from '../commands/documentCommands.js'
+import type { LayerAction } from '../commands/layoutCommands.js'
+import type { ObjectPatch } from '../stores/documentStore'
+import type { SelectionSection } from '../stores/selectionStore'
 import InspectorEmpty from '../../components/inspector/InspectorEmpty.vue'
 import { getElementDefinition, getElementSizeRule } from '../../core/elementFactory'
 import { FIELD_CONTROL, INSPECTOR_TABS, SECTION_LAYOUT, TAB_LABELS } from '../../core/elementInspectorSchemas'
 import { getElementPropertyCapabilities, validateElementProperty } from '../../core/propertyCapabilities.js'
 import { applyTableCellStyle as applyTableCellStylePatch, insertTableColumn as insertTableColumnAt, insertTableRow as insertTableRowAt, mergeTableCells as mergeTableCellsPatch, removeTableColumn as removeTableColumnAt, removeTableRow as removeTableRowAt, renameTableColumn as renameTableColumnPatch, splitTableCell as splitTableCellPatch, tableCellStyle as tableCellStyleValue, tableCellValue as tableCellTextValue, toTableCellDescriptor, updateTableCell as updateTableCellValue } from '../../core/tableModel.js'
 import { createLocalElementPresetRepository } from '../../template/elementPresetRepository.js'
+import { isRecord } from '../../types.js'
 import { PdMessage, PdMessageBox } from '../../ui/feedback.js'
 import PdInput from '../../ui/primitives/PdInput.vue'
 import PdInputNumber from '../../ui/primitives/PdInputNumber.vue'
@@ -27,7 +36,40 @@ const selectionStore = useEditorSelectionStore()
 const presetRepository = createLocalElementPresetRepository()
 const { objectsById } = storeToRefs(documentStore)
 const { selectedIds, tableSelection } = storeToRefs(selectionStore)
-const activeTab = ref(INSPECTOR_TABS.PROPERTY)
+type TableEditorKey = 'columns' | 'sampleData' | 'footerData' | 'transform'
+type DimensionKey = 'width' | 'height'
+type MultipleRootKey = 'height' | 'locked' | 'printable' | 'visible' | 'width' | 'x' | 'y'
+type TableColumnProperty = 'align' | 'key' | 'title' | 'width'
+type TableFormatterKey = 'currency' | 'locale' | 'type'
+type EditorHintKey = 'omitRows' | 'rowCount'
+type PropertyAction = LayerAction | 'deleteElement' | 'saveAsTemplate'
+interface FieldDescriptor {
+  source: ElementPropertySource
+  key: string
+  label?: string
+  control?: InspectorFieldControl
+  actions?: InspectorField['actions']
+  buttons?: InspectorField['buttons']
+  max?: number
+  min?: number
+  options?: InspectorField['options']
+  rows?: number
+  step?: number
+  valueType?: 'json'
+  capability?: ElementPropertyCapability
+}
+interface RuntimeSection<TField = FieldDescriptor> {
+  key: string
+  label: string
+  layout: string
+  fields: TField[]
+}
+interface RuntimeSectionDefinition extends RuntimeSection<string> {}
+interface PropertyEditSession { key: string, command: UpdateObjectPropsCommand }
+interface ActiveTableEditor { visible: boolean, key: TableEditorKey | '', title: string, language: string }
+interface MultiLabelSampleItem { title: string, code: string, detail: string }
+type TableFooterCell = string | Record<string, unknown>
+const activeTab = ref<string>(INSPECTOR_TABS.PROPERTY)
 const TABLE_ALIGN_OPTIONS = [
   { label: 'Left', value: 'left' },
   { label: 'Center', value: 'center' },
@@ -58,8 +100,8 @@ const STRUCTURED_FIELD_CONTROLS = new Set([
   FIELD_CONTROL.ACTIONS,
   FIELD_CONTROL.BUTTONS,
 ])
-const SQUARE_DIMENSION_TYPES = new Set(['circle', 'qrcode'])
-const tableColumnsField = {
+const SQUARE_DIMENSION_TYPES = new Set<PrintElementType>(['circle', 'qrcode'])
+const tableColumnsField: FieldDescriptor = {
   source: 'props',
   key: 'columns',
   control: FIELD_CONTROL.TABLE_COLUMNS,
@@ -72,31 +114,34 @@ const selectedObject = computed(() => {
   return objectId ? objectsById.value[objectId] || null : null
 })
 const isMultipleSelection = computed(() => selectedIds.value.length > 1)
-const multipleSelectedObjects = computed(() => selectedIds.value.map(id => objectsById.value[id]).filter(Boolean))
+const multipleSelectedObjects = computed(() => selectedIds.value
+  .map(id => objectsById.value[id])
+  .filter((object): object is TemplateElement => object !== undefined))
 const isTableObject = computed(() => selectedObject.value?.type === 'table')
 const selectedTableCells = computed(() => {
   const selection = tableSelection.value
-  if (!isTableObject.value || selection?.tableId !== selectedObject.value?.id) {
+  if (!selection || !isTableObject.value || selection.tableId !== selectedObject.value?.id) {
     return []
   }
   return selection.cells || []
 })
 const selectedTableSection = computed(() => tableSelection.value?.section === 'footer' ? 'footer' : 'body')
-function multipleBooleanValue(key, fallback) {
+function multipleBooleanValue(key: MultipleRootKey, fallback: boolean): boolean {
   const values = multipleSelectedObjects.value.map(object => object[key])
-  return values.length && values.every(value => value === values[0]) ? values[0] : fallback
+  const value = values[0]
+  return values.length > 0 && values.every(item => item === value) && typeof value === 'boolean' ? value : fallback
 }
-function multipleRootValue(key, fallback) {
+function multipleRootValue(key: MultipleRootKey, fallback: number): number {
   const values = multipleSelectedObjects.value.map(object => object[key])
   return values.length && values.every(value => value === values[0]) && Number.isFinite(Number(values[0]))
     ? Number(values[0])
     : fallback
 }
-function multipleStyleValue(key, fallback) {
+function multipleStyleValue(key: string, fallback: string | number): unknown {
   const values = multipleSelectedObjects.value.map(object => object.style?.[key])
   return values.length && values.every(value => value === values[0]) && values[0] != null ? values[0] : fallback
 }
-function setMultipleRootValue(key, value) {
+function setMultipleRootValue(key: MultipleRootKey, value: unknown): void {
   const patches = multipleSelectedObjects.value
     .filter(object => !object.locked || key === 'locked')
     .map((object) => {
@@ -113,7 +158,7 @@ function setMultipleRootValue(key, value) {
     executeEditorCommand(historyStore, command)
   }
 }
-function setMultipleStyleValue(key, value) {
+function setMultipleStyleValue(key: string, value: unknown): void {
   const patches = multipleSelectedObjects.value
     .filter(object => !object.locked)
     .map(object => ({ id: object.id, patch: { style: { ...(object.style || {}), [key]: value } } }))
@@ -122,7 +167,7 @@ function setMultipleStyleValue(key, value) {
     executeEditorCommand(historyStore, command)
   }
 }
-function reorderMultipleSelection(action) {
+function reorderMultipleSelection(action: 'back' | 'front'): void {
   const pageId = multipleSelectedObjects.value[0]?.pageId
   if (!pageId || multipleSelectedObjects.value.some(object => object.pageId !== pageId)) {
     return
@@ -144,45 +189,21 @@ const tabs = computed(() => selectedSchema.value?.tabs || [])
 const activeTabSchema = computed(() => tabs.value.find(tab => tab.key === activeTab.value) || null)
 const propertyCapabilities = computed(() => getElementPropertyCapabilities(selectedObject.value?.type).fields)
 const activeSections = computed(() => enrichSections(normalizeSections(activeTabSchema.value?.sections || []), propertyCapabilities.value))
-const fieldErrors = ref({})
-const propertyEditSession = ref(null)
-let propertyEditTimer = null
-const tableEditorDrafts = ref({
+const fieldErrors = ref<Record<string, string>>({})
+const propertyEditSession = ref<PropertyEditSession | null>(null)
+let propertyEditTimer: number | undefined
+const tableEditorDrafts = ref<Record<TableEditorKey, string>>({
   columns: '',
   sampleData: '',
   footerData: '',
   transform: '',
 })
-const activeTableEditor = ref({
+const activeTableEditor = ref<ActiveTableEditor>({
   visible: false,
   key: '',
   title: '',
   language: 'json',
 })
-/*
-
-    const sampleDataField = {
-      key: "sampleData",
-      label: "示例数据",
-      source: "props",
-      control: FIELD_CONTROL.MULTI_LABEL_ITEMS,
-      valueType: "json",
-      rows: 8,
-    };
-
-    if (insertAt === -1) {
-      nextFields.unshift(sampleDataField);
-    } else {
-      nextFields.splice(insertAt + 1, 0, sampleDataField);
-    }
-
-    return {
-      ...section,
-      fields: nextFields,
-    };
-  });
-});
-*/
 const typeLabel = computed(() => selectedDefinition.value?.label || selectedObject.value?.type || '')
 const panelHint = computed(() => {
   if (!selectedObject.value) {
@@ -232,45 +253,50 @@ watch(() => [
     transform: tableJsonPropValue('transform'),
   }
 }, { immediate: true, deep: true })
-function tabLabel(tab) {
-  return TAB_LABELS[tab] || tab
+function tabLabel(tab: string): string {
+  return (TAB_LABELS as Record<string, string>)[tab] || tab
 }
-function fieldControl(field) {
+function fieldControl(field: FieldDescriptor | null | undefined): InspectorFieldControl | '' {
   if (!field) {
     return ''
   }
   return field.control || ''
 }
-function normalizeField(field) {
+function normalizeField(field: InspectorField): FieldDescriptor {
   return {
     ...field,
-    control: fieldControl(field),
+    control: field.control,
   }
 }
-function normalizeSection(section) {
+function normalizeSection(section: InspectorSection): RuntimeSection {
   return {
     ...section,
     fields: (section.fields || []).map(normalizeField),
   }
 }
-function normalizeSections(sections) {
+function normalizeSections(sections: InspectorSection[]): RuntimeSection[] {
   return regroupSections(sections.map(normalizeSection))
 }
-function enrichSections(sections, capabilities) {
+function enrichSections(sections: RuntimeSection[], capabilities: ElementPropertyCapability[]): RuntimeSection[] {
   return sections.map(section => ({
     ...section,
     fields: section.fields.map((field) => {
       const capability = capabilities.find(item => item.source === field.source && item.key === field.key)
       return capability
-        ? { ...field, min: field.min ?? capability.min, max: field.max ?? capability.max, capability }
+        ? {
+            ...field,
+            ...(field.min === undefined && capability.min !== undefined ? { min: capability.min } : {}),
+            ...(field.max === undefined && capability.max !== undefined ? { max: capability.max } : {}),
+            capability,
+          }
         : field
     }),
   }))
 }
-function isStructuredField(field) {
-  return STRUCTURED_FIELD_CONTROLS.has(field?.control)
+function isStructuredField(field: FieldDescriptor): boolean {
+  return field.control !== undefined && STRUCTURED_FIELD_CONTROLS.has(field.control)
 }
-function createRuntimeSection(key, label, layout, fields) {
+function createRuntimeSection<TField>(key: string, label: string, layout: string, fields: TField[]): RuntimeSection<TField> {
   return {
     key,
     label,
@@ -278,11 +304,11 @@ function createRuntimeSection(key, label, layout, fields) {
     fields,
   }
 }
-function fieldIdentifier(field) {
+function fieldIdentifier(field: FieldDescriptor): string {
   return `${field.source}:${field.key}`
 }
-const GLOBAL_HIDDEN_RUNTIME_FIELDS = new Set()
-const HIDDEN_RUNTIME_FIELDS = {
+const GLOBAL_HIDDEN_RUNTIME_FIELDS = new Set<string>()
+const HIDDEN_RUNTIME_FIELDS: Partial<Record<string, Set<string>>> = {
   'text:property': new Set(['props:sampleValue']),
   'text:style': new Set(['props:textPreset']),
   'text:advanced': new Set(['root:zIndex']),
@@ -290,7 +316,7 @@ const HIDDEN_RUNTIME_FIELDS = {
   'image:style': new Set(),
   'image:advanced': new Set(),
 }
-function isHiddenField(field) {
+function isHiddenField(field: FieldDescriptor | null | undefined): boolean {
   if (!field) {
     return true
   }
@@ -299,15 +325,15 @@ function isHiddenField(field) {
   const hiddenFields = HIDDEN_RUNTIME_FIELDS[runtimeKey]
   return GLOBAL_HIDDEN_RUNTIME_FIELDS.has(identifier) || hiddenFields?.has(identifier) || false
 }
-function groupRuntimeSections(fields, definitions) {
+function groupRuntimeSections(fields: FieldDescriptor[], definitions: RuntimeSectionDefinition[]): RuntimeSection[] {
   const visibleFields = fields.filter(field => !isHiddenField(field))
   const fieldMap = new Map(visibleFields.map(field => [fieldIdentifier(field), field]))
-  const used = new Set()
-  const sections = []
+  const used = new Set<string>()
+  const sections: RuntimeSection[] = []
   definitions.forEach((definition) => {
     const sectionFields = (definition.fields || [])
       .map(id => fieldMap.get(id))
-      .filter(Boolean)
+      .filter((field): field is FieldDescriptor => field !== undefined)
     if (!sectionFields.length) {
       return
     }
@@ -320,7 +346,7 @@ function groupRuntimeSections(fields, definitions) {
   }
   return sections
 }
-function createGeometryRuntimeSection() {
+function createGeometryRuntimeSection(): RuntimeSectionDefinition {
   return createRuntimeSection('geometry', '位置与尺寸', SECTION_LAYOUT.GRID_2, [
     'root:x',
     'root:y',
@@ -329,13 +355,13 @@ function createGeometryRuntimeSection() {
     'root:rotation',
   ])
 }
-function createLayerRuntimeSection() {
+function createLayerRuntimeSection(): RuntimeSectionDefinition {
   return createRuntimeSection('layer', '层级', SECTION_LAYOUT.STACK, ['root:zIndex', 'root:layerActions'])
 }
-function createMetadataRuntimeSection() {
+function createMetadataRuntimeSection(): RuntimeSectionDefinition {
   return createRuntimeSection('metadata', '元素信息', SECTION_LAYOUT.STACK, ['root:id', 'root:type'])
 }
-function createBehaviorRuntimeSection(extraFields = []) {
+function createBehaviorRuntimeSection(extraFields: string[] = []): RuntimeSectionDefinition {
   return createRuntimeSection('behavior', '行为', SECTION_LAYOUT.GRID_2, [
     'root:locked',
     'root:printable',
@@ -343,13 +369,13 @@ function createBehaviorRuntimeSection(extraFields = []) {
     ...extraFields,
   ])
 }
-function createActionsRuntimeSection() {
+function createActionsRuntimeSection(): RuntimeSectionDefinition {
   return createRuntimeSection('actions', '扩展能力', SECTION_LAYOUT.STACK, ['root:saveAsTemplate'])
 }
-function createDangerRuntimeSection() {
+function createDangerRuntimeSection(): RuntimeSectionDefinition {
   return createRuntimeSection('danger', '危险操作', SECTION_LAYOUT.STACK, ['root:deleteElement'])
 }
-function runtimeSectionDefinitions(type, tab) {
+function runtimeSectionDefinitions(type: PrintElementType | undefined, tab: string): RuntimeSectionDefinition[] | null {
   switch (`${type}:${tab}`) {
     case 'text:property':
       return [
@@ -685,7 +711,7 @@ function runtimeSectionDefinitions(type, tab) {
       return null
   }
 }
-function regroupSections(sections) {
+function regroupSections(sections: RuntimeSection[]): RuntimeSection[] {
   const definitions = runtimeSectionDefinitions(selectedObject.value?.type, activeTab.value)
   if (!definitions?.length) {
     return sections
@@ -693,7 +719,7 @@ function regroupSections(sections) {
   const fields = sections.flatMap(section => section.fields || [])
   return groupRuntimeSections(fields, definitions)
 }
-function sectionLayoutClass(layout) {
+function sectionLayoutClass(layout: string): string {
   switch (layout) {
     case SECTION_LAYOUT.GRID_2:
       return 'is-grid-2'
@@ -705,10 +731,10 @@ function sectionLayoutClass(layout) {
       return 'is-stack'
   }
 }
-function displayNumber(value) {
-  return Number.isFinite(value) ? value.toFixed(1) : '--'
+function displayNumber(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(1) : '--'
 }
-function getFieldValue(field) {
+function getFieldValue(field: FieldDescriptor): unknown {
   if (!selectedObject.value) {
     return undefined
   }
@@ -722,11 +748,13 @@ function getFieldValue(field) {
     return selectedObject.value.props?.[field.key]
   }
   if (field.source === 'editorHints') {
-    return selectedObject.value.editorHints?.[field.key]
+    return field.key === 'omitRows'
+      ? selectedObject.value.editorHints?.omitRows
+      : field.key === 'rowCount' ? selectedObject.value.editorHints?.rowCount : undefined
   }
   return undefined
 }
-function stringFieldValue(field) {
+function stringFieldValue(field: FieldDescriptor): string {
   const value = getFieldValue(field)
   if (field.valueType === 'json' && value != null) {
     try {
@@ -738,40 +766,43 @@ function stringFieldValue(field) {
   }
   return value == null ? '' : String(value)
 }
-function codeFieldValue(field) {
+function codeFieldValue(field: FieldDescriptor): string {
   return stringFieldValue(field)
 }
-const imageFileInputs = new Map()
-function imageFieldPlaceholder(field) {
+const imageFileInputs = new Map<string, HTMLInputElement>()
+function imageFieldPlaceholder(field: FieldDescriptor): string {
   if (field?.key === 'src') {
     return '请输入图片地址或 Base64...'
   }
   return ''
 }
-function setImageInputRef(key, element) {
+function setImageInputRef(key: string, element: Element | null): void {
   if (!key) {
     return
   }
-  if (element) {
+  if (element instanceof HTMLInputElement) {
     imageFileInputs.set(key, element)
     return
   }
   imageFileInputs.delete(key)
 }
-function triggerImageUpload(field) {
+function triggerImageUpload(field: FieldDescriptor): void {
   imageFileInputs.get(fieldIdentifier(field))?.click()
 }
-function readImageFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
+function readImageFileAsDataUrl(file: File): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '')
     reader.onerror = () => reject(new Error('read-image-failed'))
     reader.readAsDataURL(file)
   })
 }
-async function onImageFileChange(field, event) {
-  const input = event?.target
-  const file = input?.files?.[0]
+async function onImageFileChange(field: FieldDescriptor, event: Event): Promise<void> {
+  const input = event.currentTarget
+  if (!(input instanceof HTMLInputElement)) {
+    return
+  }
+  const file = input.files?.[0]
   if (!file) {
     return
   }
@@ -796,73 +827,88 @@ async function onImageFileChange(field, event) {
     input.value = ''
   }
 }
-function numberValue(value) {
-  return Number.isFinite(value) ? value : 0
+function numberValue(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }
-function roundDimensionValue(value) {
+function roundDimensionValue(value: number): number {
   return Math.round(value * 1000) / 1000
 }
-function isDimensionKey(key) {
+function isDimensionKey(key: string): key is DimensionKey {
   return key === 'width' || key === 'height'
 }
-function linkedDimensionKey(key) {
+function linkedDimensionKey(key: DimensionKey): DimensionKey {
   return key === 'width' ? 'height' : 'width'
 }
-function buildRootUpdatePayload(object, key, value) {
-  const nextPayload = {
-    [key]: value,
+function buildRootUpdatePayload(object: TemplateElement, key: string, value: unknown): ObjectPatch {
+  if (isDimensionKey(key)) {
+    const numericValue = Number(value)
+    if (!Number.isFinite(numericValue)) {
+      return {}
+    }
+    const linkedKey = linkedDimensionKey(key)
+    let linkedValue: number | undefined
+    if (SQUARE_DIMENSION_TYPES.has(object.type)) {
+      linkedValue = numericValue
+    }
+    else if (object.type === 'image' && object.props.keepAspectRatio) {
+      const currentPrimary = object[key]
+      const currentSecondary = object[linkedKey]
+      if (currentPrimary > 0 && currentSecondary > 0) {
+        linkedValue = roundDimensionValue((numericValue / currentPrimary) * currentSecondary)
+      }
+    }
+    return key === 'width'
+      ? { width: numericValue, ...(linkedValue === undefined ? {} : { height: linkedValue }) }
+      : { height: numericValue, ...(linkedValue === undefined ? {} : { width: linkedValue }) }
   }
-  if (!object || !isDimensionKey(key) || !Number.isFinite(value)) {
-    return nextPayload
+  switch (key) {
+    case 'x': return { x: Number(value) }
+    case 'y': return { y: Number(value) }
+    case 'rotation': return { rotation: Number(value) }
+    case 'zIndex': return { zIndex: Number(value) }
+    case 'locked': return { locked: Boolean(value) }
+    case 'printable': return { printable: Boolean(value) }
+    case 'repeatPerPage': return { repeatPerPage: Boolean(value) }
+    case 'visible': return { visible: Boolean(value) }
+    case 'content': return { content: value == null ? '' : String(value) }
+    case 'name': return { name: value == null ? '' : String(value) }
+    case 'variable': return { variable: value == null ? '' : String(value) }
+    default: return {}
   }
-  if (SQUARE_DIMENSION_TYPES.has(object.type)) {
-    nextPayload[linkedDimensionKey(key)] = value
-    return nextPayload
-  }
-  if (object.type !== 'image' || !object.props?.keepAspectRatio) {
-    return nextPayload
-  }
-  const currentPrimary = Number(object[key])
-  const currentSecondary = Number(object[linkedDimensionKey(key)])
-  if (currentPrimary <= 0 || currentSecondary <= 0) {
-    return nextPayload
-  }
-  nextPayload[linkedDimensionKey(key)] = roundDimensionValue((value / currentPrimary) * currentSecondary)
-  return nextPayload
 }
-function numberFieldValue(field) {
+function numberFieldValue(field: FieldDescriptor): number {
   return numberValue(getFieldValue(field))
 }
-function colorFieldValue(field) {
+function colorFieldValue(field: FieldDescriptor): string {
   const value = getFieldValue(field)
   if (typeof value === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) {
     return value
   }
   return '#000000'
 }
-function selectFieldValue(field) {
+function selectFieldValue(field: FieldDescriptor): unknown {
   const value = getFieldValue(field)
   if (value != null && value !== '') {
     return value
   }
   return field.options?.[0]?.value
 }
-function textareaRows(field) {
+function textareaRows(field: FieldDescriptor): number {
   if (field.rows) {
     return field.rows
   }
   return field.key === 'customScript' ? 8 : 4
 }
-function tableEditorDraft(key) {
+function tableEditorDraft(key: TableEditorKey): string {
   return tableEditorDrafts.value[key] ?? ''
 }
-function updateTableEditorDraft(key, value) {
+function updateTableEditorDraft(key: TableEditorKey, value: unknown): void {
   tableEditorDrafts.value = {
     ...tableEditorDrafts.value,
     [key]: value == null ? '' : String(value),
   }
 }
-function openTableEditor(key, title, language) {
+function openTableEditor(key: TableEditorKey, title: string, language: string): void {
   const currentValue = tableJsonPropValue(key)
   updateTableEditorDraft(key, currentValue)
   activeTableEditor.value = {
@@ -872,7 +918,7 @@ function openTableEditor(key, title, language) {
     language,
   }
 }
-function closeTableEditor(resetDraft = true) {
+function closeTableEditor(resetDraft = true): void {
   const key = activeTableEditor.value.key
   if (resetDraft && key) {
     updateTableEditorDraft(key, tableJsonPropValue(key))
@@ -884,7 +930,7 @@ function closeTableEditor(resetDraft = true) {
     language: 'json',
   }
 }
-function saveActiveTableEditor() {
+function saveActiveTableEditor(): void {
   const { key, title, language } = activeTableEditor.value
   if (!key) {
     return
@@ -892,7 +938,7 @@ function saveActiveTableEditor() {
   commitTableJsonEditor(key, title)
   closeTableEditor(false)
 }
-function tableEditorPreview(key) {
+function tableEditorPreview(key: TableEditorKey): string {
   const source = tableEditorDraft(key).trim()
   if (!source) {
     return key === 'transform' ? '{}' : '[]'
@@ -900,23 +946,23 @@ function tableEditorPreview(key) {
   const lines = source.split(/\r?\n/).slice(0, 6)
   return lines.join('\n')
 }
-function tablePropValue(key, fallback = '') {
+function tablePropValue(key: string, fallback: unknown = ''): unknown {
   const value = selectedObject.value?.props?.[key]
   return value ?? fallback
 }
-function tableEditorHintValue(key, fallback = '') {
-  const value = selectedObject.value?.editorHints?.[key]
+function tableEditorHintValue(key: EditorHintKey, fallback: boolean | number): boolean | number {
+  const value = key === 'omitRows' ? selectedObject.value?.editorHints?.omitRows : selectedObject.value?.editorHints?.rowCount
   return value ?? fallback
 }
-function tableStyleValue(key, fallback = '') {
+function tableStyleValue(key: string, fallback: unknown = ''): unknown {
   const value = selectedObject.value?.style?.[key]
   return value ?? fallback
 }
-function tableNumberPropValue(key, fallback = 0) {
+function tableNumberPropValue(key: string, fallback = 0): number {
   const value = Number(tablePropValue(key, fallback))
   return Number.isFinite(value) ? value : fallback
 }
-function tableDesignRowCountValue() {
+function tableDesignRowCountValue(): number {
   const explicitValue = Number(selectedObject.value?.editorHints?.rowCount)
   if (Number.isFinite(explicitValue) && explicitValue > 0) {
     return explicitValue
@@ -924,27 +970,27 @@ function tableDesignRowCountValue() {
   const sampleRows = selectedObject.value?.props?.sampleData
   return Array.isArray(sampleRows) && sampleRows.length ? sampleRows.length : 5
 }
-function tableStringPropValue(key, fallback = '') {
+function tableStringPropValue(key: string, fallback = ''): string {
   const value = tablePropValue(key, fallback)
   return value == null ? fallback : String(value)
 }
-function tableStringStyleValue(key, fallback = '') {
+function tableStringStyleValue(key: string, fallback = ''): string {
   const value = tableStyleValue(key, fallback)
   return value == null ? fallback : String(value)
 }
-function setTablePropValue(key, value) {
+function setTablePropValue(key: string, value: unknown): void {
   setFieldValue({ source: 'props', key }, value)
 }
-function setTableEditorHintValue(key, value) {
+function setTableEditorHintValue(key: EditorHintKey, value: unknown): void {
   setFieldValue({ source: 'editorHints', key }, value)
 }
-function setTableStyleValue(key, value) {
+function setTableStyleValue(key: string, value: unknown): void {
   setFieldValue({ source: 'style', key }, value)
 }
-function tableJsonPropValue(key) {
+function tableJsonPropValue(key: TableEditorKey): string {
   if (key === 'columns') {
     return JSON.stringify(tableColumnsValue(tableColumnsField).map((column) => {
-      const result = {
+      const result: Record<string, unknown> = {
         field: column.key,
         valuePath: column.valuePath || column.key,
         header: column.title,
@@ -961,7 +1007,7 @@ function tableJsonPropValue(key) {
   }
   return stringFieldValue({ source: 'props', key, valueType: 'json' })
 }
-function setTableJsonPropValue(key, value, label) {
+function setTableJsonPropValue(key: TableEditorKey, value: unknown, label: string): boolean {
   if (key === 'columns') {
     const source = typeof value === 'string' ? value.trim() : ''
     if (!source) {
@@ -1004,47 +1050,47 @@ function setTableJsonPropValue(key, value, label) {
   setFieldValue({ source: 'props', key, valueType: 'json', label }, value)
   return true
 }
-function tableCodePropValue(key) {
+function tableCodePropValue(key: string): string {
   return codeFieldValue({ source: 'props', key })
 }
-function setTableCodePropValue(key, value) {
+function setTableCodePropValue(key: string, value: unknown): boolean {
   setFieldValue({ source: 'props', key, label: key }, value)
   return true
 }
-function commitTableJsonEditor(key, label) {
+function commitTableJsonEditor(key: TableEditorKey, label: string): void {
   if (setTableJsonPropValue(key, tableEditorDraft(key), label)) {
     updateTableEditorDraft(key, tableJsonPropValue(key))
   }
 }
-function commitTableCodeEditor(key) {
+function commitTableCodeEditor(key: TableEditorKey): void {
   if (setTableCodePropValue(key, tableEditorDraft(key))) {
     updateTableEditorDraft(key, tableCodePropValue(key))
   }
 }
-function pxToMmValue(value) {
+function pxToMmValue(value: unknown): number {
   const numeric = Number(value)
   return Number.isFinite(numeric) ? Math.round((numeric / MM_TO_CSS_PX) * 100) / 100 : 0
 }
-function mmToPxValue(value) {
+function mmToPxValue(value: unknown): number {
   const numeric = Number(value)
   return Number.isFinite(numeric) ? Math.round(numeric * MM_TO_CSS_PX * 100) / 100 : 0
 }
-function tableFontSizeMmValue(key, fallbackKey = '') {
+function tableFontSizeMmValue(key: string, fallbackKey = ''): number {
   const fallback = fallbackKey ? tableStyleValue(fallbackKey, 14) : 14
   return pxToMmValue(tableStyleValue(key, fallback))
 }
-function setTableFontSizeMmValue(key, value, fallbackKey = '') {
+function setTableFontSizeMmValue(key: string, value: unknown, fallbackKey = ''): void {
   const fallback = fallbackKey ? tableStyleValue(fallbackKey, 14) : 14
   const mmValue = Number.isFinite(Number(value)) ? Number(value) : pxToMmValue(fallback)
   setTableStyleValue(key, mmToPxValue(mmValue))
 }
-function tableBorderWidthMmValue() {
+function tableBorderWidthMmValue(): number {
   return pxToMmValue(tableStyleValue('borderWidth', 1))
 }
-function setTableBorderWidthMmValue(value) {
+function setTableBorderWidthMmValue(value: unknown): void {
   setTableStyleValue('borderWidth', mmToPxValue(value))
 }
-function reorderSelectedObject(action) {
+function reorderSelectedObject(action: LayerAction): void {
   if (!selectedObject.value) {
     return
   }
@@ -1064,7 +1110,7 @@ async function copySelectedObjectId() {
     PdMessage.error('复制失败')
   }
 }
-function setTableObjectProps(patch) {
+function setTableObjectProps(patch: Partial<ElementProperties>): void {
   if (!selectedObject.value) {
     return
   }
@@ -1082,34 +1128,34 @@ function setTableObjectProps(patch) {
     },
   })
 }
-function selectedTableRows(section = selectedTableSection.value) {
+function selectedTableRows(section: TableSection | SelectionSection = selectedTableSection.value): TableRow[] {
   const key = section === 'footer' ? 'footerData' : 'sampleData'
   const rows = selectedObject.value?.props?.[key]
   return Array.isArray(rows) ? rows : []
 }
-function tableSelectionCell() {
+function tableSelectionCell(): unknown {
   const selection = selectedTableCells.value[0]
   if (!selection)
     return null
   return selectedTableRows(selection.section)?.[selection.rowIndex]?.[selection.colField] ?? null
 }
-function selectedTableCellStyleValue(key, fallback = '') {
+function selectedTableCellStyleValue(key: TableCellStyleKey, fallback: string | number = ''): string | number {
   const value = tableCellStyleValue(tableSelectionCell())[key]
   return value == null || value === '' ? fallback : value
 }
-function selectedTableCellNumberStyleValue(key) {
+function selectedTableCellNumberStyleValue(key: TableCellStyleKey): number {
   const raw = selectedTableCellStyleValue(key, '')
-  const numeric = Number.parseFloat(raw)
+  const numeric = Number.parseFloat(String(raw))
   return Number.isFinite(numeric) ? numeric : 12
 }
-function selectedTableCellTextValue() {
+function selectedTableCellTextValue(): string {
   return String(tableCellTextValue(tableSelectionCell()) ?? '')
 }
-function selectedTableCellHasCurrentColumnSummary() {
+function selectedTableCellHasCurrentColumnSummary(): boolean {
   const selection = selectedTableCells.value[0]
   return Boolean(selection && toTableCellDescriptor(tableSelectionCell()).field === selection.colField)
 }
-function updateSelectedFooterText(value) {
+function updateSelectedFooterText(value: unknown): void {
   if (selectedTableSection.value !== 'footer')
     return
   let rows = selectedTableRows('footer')
@@ -1118,7 +1164,7 @@ function updateSelectedFooterText(value) {
   })
   commitTableOperation({ footerData: rows }, '编辑表脚单元格')
 }
-function setSelectedFooterSummary(enabled) {
+function setSelectedFooterSummary(enabled: boolean): void {
   if (selectedTableSection.value !== 'footer')
     return
   let rows = selectedTableRows('footer')
@@ -1134,7 +1180,7 @@ function setSelectedFooterSummary(enabled) {
   })
   commitTableOperation({ footerData: rows }, '设置表脚汇总字段')
 }
-function commitTableOperation(patch, label) {
+function commitTableOperation(patch: Partial<ElementProperties>, label: string): boolean {
   const object = selectedObject.value
   if (!object || object.locked) {
     PdMessage.warning('当前表格已锁定，请先解除锁定后再编辑。')
@@ -1149,10 +1195,10 @@ function commitTableOperation(patch, label) {
   executeEditorCommand(historyStore, command)
   return true
 }
-function selectionDataKey() {
+function selectionDataKey(): 'footerData' | 'sampleData' {
   return selectedTableSection.value === 'footer' ? 'footerData' : 'sampleData'
 }
-function applySelectedTableCellStyle(style) {
+function applySelectedTableCellStyle(style: TableCellStyle): void {
   if (!selectedTableCells.value.length)
     return
   const key = selectionDataKey()
@@ -1160,7 +1206,7 @@ function applySelectedTableCellStyle(style) {
   if (result.changed)
     commitTableOperation({ [key]: result.rows }, '设置单元格样式')
 }
-function mergeSelectedTableCells() {
+function mergeSelectedTableCells(): void {
   const key = selectionDataKey()
   const result = mergeTableCellsPatch(selectedTableRows(), selectedObject.value?.props?.columns, selectedTableCells.value)
   if (!result.changed) {
@@ -1169,7 +1215,7 @@ function mergeSelectedTableCells() {
   }
   commitTableOperation({ [key]: result.rows }, '合并表格单元格')
 }
-function splitSelectedTableCells() {
+function splitSelectedTableCells(): void {
   const key = selectionDataKey()
   let rows = selectedTableRows()
   let changed = false
@@ -1189,13 +1235,13 @@ function splitSelectedTableCells() {
   }
   commitTableOperation({ [key]: rows }, '拆分表格单元格')
 }
-function insertSelectedTableRow() {
+function insertSelectedTableRow(): void {
   const key = selectionDataKey()
   const rowIndex = Math.max(...selectedTableCells.value.map(cell => cell.rowIndex), -1) + 1
   const result = insertTableRowAt(selectedTableRows(), selectedObject.value?.props?.columns, rowIndex, selectedObject.value?.props?.rowHeights, selectedTableSection.value)
   commitTableOperation({ [key]: result.rows, rowHeights: result.rowHeights }, '插入表格行')
 }
-function removeSelectedTableRows() {
+function removeSelectedTableRows(): void {
   const key = selectionDataKey()
   let rows = selectedTableRows()
   let rowHeights = selectedObject.value?.props?.rowHeights
@@ -1212,19 +1258,24 @@ function removeSelectedTableRows() {
     commitTableOperation({ [key]: rows, rowHeights }, '删除表格行')
   }
 }
-function insertSelectedTableColumn() {
-  const columns = selectedObject.value?.props?.columns || []
+function insertSelectedTableColumn(): void {
+  const object = selectedObject.value
+  if (!object) {
+    return
+  }
+  const columns = tableColumnsValue(tableColumnsField)
   const indexes = selectedTableCells.value
     .map(cell => columns.findIndex(column => column?.key === cell.colField))
     .filter(index => index >= 0)
   const index = (indexes.length ? Math.max(...indexes) : columns.length - 1) + 1
   const result = insertTableColumnAt(columns, selectedTableRows('body'), selectedTableRows('footer'), index)
-  if (commitTableOperation({ columns: result.columns, sampleData: result.sampleData, footerData: result.footerData }, '插入表格列')) {
-    selectionStore.setTableSelection(selectedObject.value?.id, [{ rowIndex: selectedTableCells.value[0]?.rowIndex || 0, colField: result.columns[result.index]?.key, section: selectedTableSection.value }], selectedTableSection.value)
+  const insertedColumn = result.columns[result.index]
+  if (insertedColumn && commitTableOperation({ columns: result.columns, sampleData: result.sampleData, footerData: result.footerData }, '插入表格列')) {
+    selectionStore.setTableSelection(object.id, [{ rowIndex: selectedTableCells.value[0]?.rowIndex || 0, colField: insertedColumn.key, section: selectedTableSection.value }], selectedTableSection.value)
   }
 }
-function removeSelectedTableColumns() {
-  let columns = selectedObject.value?.props?.columns || []
+function removeSelectedTableColumns(): void {
+  let columns = tableColumnsValue(tableColumnsField)
   let sampleData = selectedTableRows('body')
   let footerData = selectedTableRows('footer')
   const indexes = [...new Set(selectedTableCells.value
@@ -1245,38 +1296,39 @@ function removeSelectedTableColumns() {
   selectionStore.clearTableSelection(selectedObject.value?.id)
   commitTableOperation({ columns, sampleData, footerData }, '删除表格列')
 }
-function normalizeTableColumn(column, index) {
-  const width = Number(column?.width)
+function normalizeTableColumn(column: unknown, index: number): TableColumn {
+  const source = isRecord(column) ? column : {}
+  const width = Number(source.width)
   return {
-    key: typeof column?.key === 'string' && column.key.trim()
-      ? column.key
+    key: typeof source.key === 'string' && source.key.trim()
+      ? source.key
       : `field${index + 1}`,
-    valuePath: typeof column?.valuePath === 'string' && column.valuePath.trim()
-      ? column.valuePath
-      : typeof column?.key === 'string' && column.key.trim()
-        ? column.key
+    valuePath: typeof source.valuePath === 'string' && source.valuePath.trim()
+      ? source.valuePath
+      : typeof source.key === 'string' && source.key.trim()
+        ? source.key
         : `field${index + 1}`,
-    title: typeof column?.title === 'string' && column.title.trim()
-      ? column.title
+    title: typeof source.title === 'string' && source.title.trim()
+      ? source.title
       : `列 ${index + 1}`,
     width: Number.isFinite(width) ? width : 100,
-    align: column?.align === 'center' || column?.align === 'right' ? column.align : 'left',
-    ...(column?.formatter && typeof column.formatter === 'object' ? { formatter: column.formatter } : {}),
+    align: source.align === 'center' || source.align === 'right' ? source.align : 'left',
+    ...(isRecord(source.formatter) ? { formatter: source.formatter } : {}),
   }
 }
-function tableColumnsValue(field) {
+function tableColumnsValue(field: FieldDescriptor): TableColumn[] {
   const columns = getFieldValue(field)
   if (!Array.isArray(columns)) {
     return []
   }
   return columns.map((column, index) => normalizeTableColumn(column, index))
 }
-function setTableColumns(field, columns) {
+function setTableColumns(field: FieldDescriptor, columns: TableColumn[]): void {
   setTableObjectProps({
     [field.key]: columns.map((column, index) => normalizeTableColumn(column, index)),
   })
 }
-function nextTableColumnKey(columns) {
+function nextTableColumnKey(columns: TableColumn[]): string {
   const existingKeys = new Set(columns.map(column => column.key))
   let index = columns.length + 1
   while (existingKeys.has(`field${index}`)) {
@@ -1284,16 +1336,16 @@ function nextTableColumnKey(columns) {
   }
   return `field${index}`
 }
-function mapTableData(data, transform) {
+function mapTableData(data: unknown, transform: (item: UnknownRecord) => UnknownRecord): unknown {
   if (Array.isArray(data)) {
-    return data.map(item => (item && typeof item === 'object' ? transform(item) : item))
+    return data.map(item => (isRecord(item) ? transform(item) : item))
   }
-  if (data && typeof data === 'object') {
+  if (isRecord(data)) {
     return transform(data)
   }
   return data
 }
-function renameTableDataKey(data, oldKey, newKey) {
+function renameTableDataKey(data: unknown, oldKey: string, newKey: string): unknown {
   if (!oldKey || oldKey === newKey) {
     return data
   }
@@ -1304,7 +1356,7 @@ function renameTableDataKey(data, oldKey, newKey) {
     return nextItem
   })
 }
-function removeTableDataKey(data, key) {
+function removeTableDataKey(data: unknown, key: string): unknown {
   if (!key) {
     return data
   }
@@ -1314,17 +1366,17 @@ function removeTableDataKey(data, key) {
     return nextItem
   })
 }
-function appendTableDataKey(data, key) {
+function appendTableDataKey(data: unknown, key: string): unknown {
   if (!key) {
     return data
   }
   if (Array.isArray(data)) {
-    return data.map(item => ({
-      ...(item && typeof item === 'object' ? item : {}),
-      [key]: item?.[key] ?? '',
-    }))
+    return data.map((item) => {
+      const source = isRecord(item) ? item : {}
+      return { ...source, [key]: source[key] ?? '' }
+    })
   }
-  if (data && typeof data === 'object') {
+  if (isRecord(data)) {
     return {
       ...data,
       [key]: data[key] ?? '',
@@ -1332,7 +1384,7 @@ function appendTableDataKey(data, key) {
   }
   return data
 }
-function addTableColumn(field) {
+function addTableColumn(field: FieldDescriptor): void {
   const columns = tableColumnsValue(field)
   const result = insertTableColumnAt(columns, selectedObject.value?.props?.sampleData, selectedObject.value?.props?.footerData, columns.length)
   setTableObjectProps({
@@ -1341,15 +1393,15 @@ function addTableColumn(field) {
     footerData: result.footerData,
   })
 }
-function updateTableColumn(field, index, prop, value) {
+function updateTableColumn(field: FieldDescriptor, index: number, prop: TableColumnProperty, value: unknown): void {
   const columns = tableColumnsValue(field)
   const currentColumn = columns[index]
   if (!currentColumn) {
     return
   }
-  let nextValue = value
+  let nextValue: unknown = value
   if (prop === 'width') {
-    nextValue = Number.isFinite(value) ? value : currentColumn.width
+    nextValue = typeof value === 'number' && Number.isFinite(value) ? value : currentColumn.width
   }
   if (prop === 'align') {
     nextValue = value === 'center' || value === 'right' ? value : 'left'
@@ -1358,7 +1410,7 @@ function updateTableColumn(field, index, prop, value) {
     nextValue = value == null ? '' : String(value)
   }
   if (prop === 'key') {
-    const candidateKey = nextValue.trim() || `field${index + 1}`
+    const candidateKey = String(nextValue).trim() || `field${index + 1}`
     const duplicated = columns.some((column, columnIndex) => columnIndex !== index && column.key === candidateKey)
     if (duplicated) {
       PdMessage.error('字段 key 不能重复')
@@ -1368,8 +1420,12 @@ function updateTableColumn(field, index, prop, value) {
   }
   const nextColumns = columns.map((column, columnIndex) => columnIndex === index ? normalizeTableColumn({ ...column, [prop]: nextValue }, columnIndex) : column)
   if (prop === 'key') {
-    const renamed = renameTableColumnPatch(columns, selectedObject.value?.props?.sampleData, selectedObject.value?.props?.footerData, index, nextValue, nextColumns[index].title)
-    if (renamed?.error) {
+    const nextColumn = nextColumns[index]
+    if (!nextColumn) {
+      return
+    }
+    const renamed = renameTableColumnPatch(columns, selectedObject.value?.props?.sampleData, selectedObject.value?.props?.footerData, index, String(nextValue), nextColumn.title)
+    if ('error' in renamed) {
       PdMessage.error(renamed.error)
       return
     }
@@ -1379,7 +1435,7 @@ function updateTableColumn(field, index, prop, value) {
   }
   setTableColumns(field, nextColumns)
 }
-function updateTableColumnFormatter(field, index, key, value) {
+function updateTableColumnFormatter(field: FieldDescriptor, index: number, key: TableFormatterKey, value: unknown): void {
   const columns = tableColumnsValue(field)
   const currentColumn = columns[index]
   if (!currentColumn) {
@@ -1397,17 +1453,23 @@ function updateTableColumnFormatter(field, index, key, value) {
   const nextColumns = columns.map((column, columnIndex) => columnIndex === index ? normalizeTableColumn(nextColumn, columnIndex) : column)
   setTableColumns(field, nextColumns)
 }
-function moveTableColumn(field, index, offset) {
+function moveTableColumn(field: FieldDescriptor, index: number, offset: number): void {
   const columns = tableColumnsValue(field)
   const targetIndex = index + offset
   if (targetIndex < 0 || targetIndex >= columns.length) {
     return
   }
-  const nextColumns = [...columns];
-  [nextColumns[index], nextColumns[targetIndex]] = [nextColumns[targetIndex], nextColumns[index]]
+  const nextColumns = [...columns]
+  const current = nextColumns[index]
+  const target = nextColumns[targetIndex]
+  if (!current || !target) {
+    return
+  }
+  nextColumns[index] = target
+  nextColumns[targetIndex] = current
   setTableColumns(field, nextColumns)
 }
-function removeTableColumn(field, index) {
+function removeTableColumn(field: FieldDescriptor, index: number): void {
   const columns = tableColumnsValue(field)
   if (columns.length <= 1) {
     PdMessage.warning('表格至少需要保留一列。')
@@ -1420,18 +1482,18 @@ function removeTableColumn(field, index) {
     footerData: result.footerData,
   })
 }
-function normalizeTableSampleRow(row, columns) {
-  const source = row && typeof row === 'object' ? row : {}
-  return columns.reduce((result, column) => {
+function normalizeTableSampleRow(row: unknown, columns: TableColumn[]): TableRow {
+  const source = isRecord(row) ? row : {}
+  return columns.reduce<TableRow>((result, column) => {
     result[column.key] = source[column.key] ?? ''
     return result
   }, {})
 }
-function normalizeTableSampleData(data, columns) {
+function normalizeTableSampleData(data: unknown, columns: TableColumn[]): TableRow[] {
   const rows = Array.isArray(data) ? data : []
   return rows.map(row => normalizeTableSampleRow(row, columns))
 }
-function tableSampleRowsValue(field) {
+function tableSampleRowsValue(field: FieldDescriptor): TableRow[] {
   const rows = getFieldValue(field)
   const columns = tableColumnsValue(tableColumnsField)
   if (!Array.isArray(rows)) {
@@ -1439,53 +1501,53 @@ function tableSampleRowsValue(field) {
   }
   return rows.map(row => normalizeTableSampleRow(row, columns))
 }
-function tableSampleCellValue(row, key) {
-  return String(tableCellTextValue(row?.[key]) ?? '')
+function tableSampleCellValue(row: TableRow, key: string): string {
+  return String(tableCellTextValue(row[key]) ?? '')
 }
-function createEmptyTableSampleRow(columns) {
-  return columns.reduce((result, column) => {
+function createEmptyTableSampleRow(columns: TableColumn[]): TableRow {
+  return columns.reduce<TableRow>((result, column) => {
     result[column.key] = ''
     return result
   }, {})
 }
-function addTableSampleRow(field) {
+function addTableSampleRow(field: FieldDescriptor): void {
   const columns = tableColumnsValue(tableColumnsField)
   if (!columns.length) {
     return
   }
   setFieldValue(field, [...tableSampleRowsValue(field), createEmptyTableSampleRow(columns)])
 }
-function updateTableSampleCell(field, rowIndex, key, value) {
+function updateTableSampleCell(field: FieldDescriptor, rowIndex: number, key: string, value: unknown): void {
   setFieldValue(field, updateTableCellValue(tableSampleRowsValue(field), tableColumnsValue(tableColumnsField), rowIndex, key, value == null ? '' : String(value)))
 }
-function removeTableSampleRow(field, rowIndex) {
+function removeTableSampleRow(field: FieldDescriptor, rowIndex: number): void {
   setFieldValue(field, tableSampleRowsValue(field).filter((_, index) => index !== rowIndex))
 }
-function normalizeTableFooterCell(cell) {
-  if (cell && typeof cell === 'object' && !Array.isArray(cell)) {
+function normalizeTableFooterCell(cell: unknown): TableFooterCell {
+  if (isRecord(cell)) {
     return {
       ...cell,
     }
   }
   return cell == null ? '' : String(cell)
 }
-function normalizeTableFooterRow(data, columns) {
-  const source = data && typeof data === 'object' ? data : {}
-  return columns.reduce((result, column) => {
+function normalizeTableFooterRow(data: unknown, columns: TableColumn[]): TableRow {
+  const source = isRecord(data) ? data : {}
+  return columns.reduce<TableRow>((result, column) => {
     result[column.key] = normalizeTableFooterCell(source[column.key])
     return result
   }, {})
 }
-function normalizeTableFooterData(data, columns) {
+function normalizeTableFooterData(data: unknown, columns: TableColumn[]): TableRow[] {
   if (Array.isArray(data)) {
     return data.map(row => normalizeTableFooterRow(row, columns))
   }
-  if (data && typeof data === 'object' && Object.keys(data).length) {
+  if (isRecord(data) && Object.keys(data).length) {
     return [normalizeTableFooterRow(data, columns)]
   }
   return []
 }
-function tableFooterRowsValue(field) {
+function tableFooterRowsValue(field: FieldDescriptor): TableRow[] {
   const source = getFieldValue(field)
   const columns = tableColumnsValue(tableColumnsField)
   if (!columns.length) {
@@ -1494,13 +1556,13 @@ function tableFooterRowsValue(field) {
   if (Array.isArray(source)) {
     return source.map(row => normalizeTableFooterRow(row, columns))
   }
-  if (source && typeof source === 'object' && Object.keys(source).length) {
+  if (isRecord(source) && Object.keys(source).length) {
     return [normalizeTableFooterRow(source, columns)]
   }
   return []
 }
-function tableFooterCellDisplayValue(cell) {
-  if (cell && typeof cell === 'object' && !Array.isArray(cell)) {
+function tableFooterCellDisplayValue(cell: unknown): string {
+  if (isRecord(cell)) {
     if (cell.result != null && cell.result !== '') {
       return String(cell.result)
     }
@@ -1513,32 +1575,32 @@ function tableFooterCellDisplayValue(cell) {
   }
   return cell == null ? '' : String(cell)
 }
-function tableFooterCellValue(field, rowIndex, key) {
+function tableFooterCellValue(field: FieldDescriptor, rowIndex: number, key: string): string {
   const row = tableFooterRowsValue(field)[rowIndex]
   return tableFooterCellDisplayValue(row?.[key])
 }
-function tableFooterCellToken(field, rowIndex, key) {
+function tableFooterCellToken(field: FieldDescriptor, rowIndex: number, key: string): string {
   const cell = tableFooterRowsValue(field)[rowIndex]?.[key]
-  return cell && typeof cell === 'object' && !Array.isArray(cell) && cell.field ? String(cell.field) : ''
+  return isRecord(cell) && cell.field ? String(cell.field) : ''
 }
-function createEmptyTableFooterRow(columns) {
-  return columns.reduce((result, column) => {
+function createEmptyTableFooterRow(columns: TableColumn[]): TableRow {
+  return columns.reduce<TableRow>((result, column) => {
     result[column.key] = ''
     return result
   }, {})
 }
-function addTableFooterRow(field) {
+function addTableFooterRow(field: FieldDescriptor): void {
   const columns = tableColumnsValue(tableColumnsField)
   if (!columns.length) {
     return
   }
   setFieldValue(field, [...tableFooterRowsValue(field), createEmptyTableFooterRow(columns)])
 }
-function updateTableFooterCell(field, rowIndex, key, value) {
+function updateTableFooterCell(field: FieldDescriptor, rowIndex: number, key: string, value: unknown): void {
   const rows = tableFooterRowsValue(field)
   const currentCell = rows[rowIndex]?.[key]
   const nextText = value == null ? '' : String(value)
-  const nextCell = currentCell && typeof currentCell === 'object' && !Array.isArray(currentCell)
+  const nextCell = isRecord(currentCell)
     ? {
         ...currentCell,
         result: nextText,
@@ -1548,13 +1610,13 @@ function updateTableFooterCell(field, rowIndex, key, value) {
   const nextRows = rows.map((row, index) => (index === rowIndex ? { ...row, [key]: nextCell } : row))
   setFieldValue(field, nextRows)
 }
-function removeTableFooterRow(field, rowIndex) {
+function removeTableFooterRow(field: FieldDescriptor, rowIndex: number): void {
   setFieldValue(field, tableFooterRowsValue(field).filter((_, index) => index !== rowIndex))
 }
-function resetTableFooter(field) {
+function resetTableFooter(field: FieldDescriptor): void {
   setFieldValue(field, [])
 }
-function multiLabelCellCount() {
+function multiLabelCellCount(): number {
   if (selectedObject.value?.type !== 'multiLabel') {
     return 0
   }
@@ -1562,23 +1624,23 @@ function multiLabelCellCount() {
   const cols = Math.max(1, Number(selectedObject.value?.props?.cols) || 1)
   return rows * cols
 }
-function normalizeMultiLabelSampleItem(item, index) {
-  const source = item && typeof item === 'object' ? item : {}
+function normalizeMultiLabelSampleItem(item: unknown, _index: number): MultiLabelSampleItem {
+  const source = isRecord(item) ? item : {}
   return {
     title: source.title == null ? '' : String(source.title),
     code: source.code == null ? '' : String(source.code),
     detail: source.detail == null ? '' : String(source.detail),
   }
 }
-function normalizeMultiLabelSampleData(data, total = multiLabelCellCount()) {
+function normalizeMultiLabelSampleData(data: unknown, total = multiLabelCellCount()): MultiLabelSampleItem[] {
   const source = Array.isArray(data) ? data : []
   const count = Math.max(1, total || 1)
   return source.slice(0, count).map((item, index) => normalizeMultiLabelSampleItem(item, index))
 }
-function multiLabelSampleDataValue(field) {
+function multiLabelSampleDataValue(field: FieldDescriptor): MultiLabelSampleItem[] {
   return normalizeMultiLabelSampleData(getFieldValue(field))
 }
-function multiLabelCellCoordinate(index) {
+function multiLabelCellCoordinate(index: number): string {
   const rows = Math.max(1, Number(selectedObject.value?.props?.rows) || 1)
   const cols = Math.max(1, Number(selectedObject.value?.props?.cols) || 1)
   const direction = selectedObject.value?.props?.direction === 'column' ? 'column' : 'row'
@@ -1591,7 +1653,7 @@ function multiLabelCellCoordinate(index) {
   const col = (index % cols) + 1
   return `R${row} C${col}`
 }
-function setMultiLabelSampleData(data) {
+function setMultiLabelSampleData(data: unknown): void {
   if (selectedObject.value?.type !== 'multiLabel') {
     return
   }
@@ -1602,11 +1664,11 @@ function setMultiLabelSampleData(data) {
     },
   })
 }
-function updateMultiLabelSampleCell(field, index, key, value) {
+function updateMultiLabelSampleCell(field: FieldDescriptor, index: number, key: keyof MultiLabelSampleItem, value: unknown): void {
   const nextData = multiLabelSampleDataValue(field).map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value == null ? '' : String(value) } : item)
   setMultiLabelSampleData(nextData)
 }
-function normalizeFieldValue(field, value) {
+function normalizeFieldValue(field: FieldDescriptor, value: unknown): unknown {
   if (field.valueType !== 'json') {
     return value
   }
@@ -1625,10 +1687,10 @@ function normalizeFieldValue(field, value) {
     return Symbol.for('invalid-json')
   }
 }
-function fieldError(field) {
+function fieldError(field: FieldDescriptor): string {
   return getFieldError(fieldErrors.value, field)
 }
-function setFieldError(field, message = '') {
+function setFieldError(field: FieldDescriptor, message = ''): void {
   const key = fieldErrorKey(field)
   if (!key) {
     return
@@ -1642,7 +1704,7 @@ function setFieldError(field, message = '') {
   }
   fieldErrors.value = next
 }
-function validateFieldChange(field, value) {
+function validateFieldChange(field: FieldDescriptor | null | undefined, value: unknown): boolean {
   if (!field) {
     return false
   }
@@ -1650,27 +1712,27 @@ function validateFieldChange(field, value) {
   setFieldError(field, message || '')
   return !message
 }
-function endPropertyEditSession() {
+function endPropertyEditSession(): void {
   if (propertyEditTimer) {
     clearTimeout(propertyEditTimer)
-    propertyEditTimer = null
+    propertyEditTimer = undefined
   }
   propertyEditSession.value = null
 }
-function schedulePropertyEditSessionEnd() {
+function schedulePropertyEditSessionEnd(): void {
   if (propertyEditTimer) {
     clearTimeout(propertyEditTimer)
   }
   propertyEditTimer = setTimeout(endPropertyEditSession, 600)
 }
-function propertyEditKey(objectId, field) {
+function propertyEditKey(objectId: string, field: FieldDescriptor): string {
   return `${objectId}:${field?.source || 'root'}:${field?.key || 'property'}`
 }
-function isLockSafePatch(patch) {
+function isLockSafePatch(patch: ObjectPatch): boolean {
   const patchKeys = Object.keys(patch || {})
   return patchKeys.length > 0 && patchKeys.every(key => ['locked', 'visible', 'printable'].includes(key))
 }
-function updateSelectedObject(field, patch) {
+function updateSelectedObject(field: FieldDescriptor, patch: ObjectPatch): boolean {
   const object = selectedObject.value
   if (!object) {
     return false
@@ -1703,7 +1765,7 @@ function updateSelectedObject(field, patch) {
   schedulePropertyEditSessionEnd()
   return true
 }
-function setRootValue(key, value) {
+function setRootValue(key: string, value: unknown): void {
   if (!selectedObject.value) {
     return
   }
@@ -1713,11 +1775,10 @@ function setRootValue(key, value) {
   }
   updateSelectedObject(field, buildRootUpdatePayload(selectedObject.value, key, value))
 }
-function setFieldValue(field, value) {
+function setFieldValue(field: FieldDescriptor, value: unknown): void {
   if (!selectedObject.value) {
     return
   }
-  const objectId = selectedObject.value.id
   const normalizedValue = normalizeFieldValue(field, value)
   if (normalizedValue === Symbol.for('invalid-json')) {
     return
@@ -1773,7 +1834,7 @@ function setFieldValue(field, value) {
     })
   }
 }
-async function runFieldAction(action) {
+async function runFieldAction(action: PropertyAction): Promise<void> {
   if (!selectedObject.value) {
     return
   }
@@ -1805,7 +1866,7 @@ async function runFieldAction(action) {
       }
       catch (error) {
         if (error !== 'cancel' && error !== 'close') {
-          PdMessage.error(error?.message || '保存元素预设失败')
+          PdMessage.error(error instanceof Error && error.message ? error.message : '保存元素预设失败')
         }
       }
       break
@@ -1813,7 +1874,7 @@ async function runFieldAction(action) {
       break
   }
 }
-function executeDeleteSelectedObjects(objectIds) {
+function executeDeleteSelectedObjects(objectIds: readonly string[]): boolean {
   const command = createRemoveObjectsCommand(documentStore, objectIds)
   if (!command) {
     return false

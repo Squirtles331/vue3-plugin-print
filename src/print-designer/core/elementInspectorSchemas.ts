@@ -53,7 +53,9 @@ export interface InspectorField {
   max?: number
   min?: number
   options?: readonly InspectorOption[]
+  rows?: number
   step?: number
+  valueType?: 'json'
 }
 export interface InspectorSection {
   [key: string]: unknown

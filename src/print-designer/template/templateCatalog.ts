@@ -1,6 +1,6 @@
-import { createElement } from '../core/elementFactory.js'
 import type { ElementOverrides } from '../core/elementRegistry.js'
 import type { StarterTemplateCatalogItem, TemplateDocument, TemplateElement } from '../types.js'
+import { createElement } from '../core/elementFactory.js'
 import { createBlankTemplateDocument } from './templateDocument.js'
 
 interface CatalogPaper {

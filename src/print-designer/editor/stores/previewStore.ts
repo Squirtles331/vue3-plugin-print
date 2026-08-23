@@ -1,6 +1,6 @@
-import { createPreviewStateModel } from '../documentModel.js'
 import type { UnknownRecord } from '../../types.js'
 import { isRecord } from '../../types.js'
+import { createPreviewStateModel } from '../documentModel.js'
 
 export const useEditorPreviewStore = defineStore('printDesignerPreview', () => {
   const variables = ref({})

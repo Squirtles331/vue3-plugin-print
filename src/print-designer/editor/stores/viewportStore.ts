@@ -8,9 +8,9 @@ interface ZoomAnchor { mode: 'center' | 'pointer', clientX: number, clientY: num
 type ZoomAnchorInput = Partial<Omit<ZoomAnchor, 'token'>>
 export interface GuideRef { orientation: GuideOrientation, position: number }
 type GuideDraft = GuideRef & { displayPosition: number, visible: boolean, mode: 'create' | 'edit' }
-type GuideDrag =
-  | { orientation: GuideOrientation, sourcePosition: null, mode: 'create' }
-  | { orientation: GuideOrientation, sourcePosition: number, mode: 'edit' }
+type GuideDrag
+  = | { orientation: GuideOrientation, sourcePosition: null, mode: 'create' }
+    | { orientation: GuideOrientation, sourcePosition: number, mode: 'edit' }
 interface CoordinateReadout { source: 'idle' | 'pointer' | 'guide', x: number | null, y: number | null, insidePage: boolean, guideOrientation: GuideOrientation | null, guidePosition: number | null }
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, +value.toFixed(2)))

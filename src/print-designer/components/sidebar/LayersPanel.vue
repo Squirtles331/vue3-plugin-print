@@ -13,16 +13,16 @@ const props = withDefaults(defineProps<{ layers?: Layer[], selectedIds?: string[
   searchQuery: '',
   showActions: false,
 })
-const layers = computed(() => props.layers ?? [])
-const selectedIds = computed(() => props.selectedIds ?? [])
 const emit = defineEmits<{
-  select: [id: string]
+  'select': [id: string]
   'toggle-visible': [layer: Layer]
   'toggle-lock': [layer: Layer]
-  move: [payload: { layer: Layer, action: LayerMoveAction }]
-  duplicate: [layer: Layer]
-  remove: [layer: Layer]
+  'move': [payload: { layer: Layer, action: LayerMoveAction }]
+  'duplicate': [layer: Layer]
+  'remove': [layer: Layer]
 }>()
+const layers = computed(() => props.layers ?? [])
+const selectedIds = computed(() => props.selectedIds ?? [])
 const normalizedQuery = computed(() => String(props.searchQuery || '').trim().toLowerCase())
 const filteredLayers = computed(() => {
   const query = normalizedQuery.value
