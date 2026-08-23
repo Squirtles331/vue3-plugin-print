@@ -5,7 +5,7 @@ The system SHALL represent custom empty tables with explicit design-time structu
 
 #### Scenario: Store empty table structure
 - **WHEN** a custom empty table is created
-- **THEN** the system MUST persist the selected column structure and design-time row count separately from runtime sample data
+- **THEN** the system MUST persist the selected number of editable blank columns and the design-time row count separately from runtime sample data
 
 ### Requirement: Empty table rendering SHALL show structure when no data exists
 The system SHALL render an empty table grid when a table has no sample data and no resolved runtime data, using the design-time row count and configured columns.
@@ -15,7 +15,7 @@ The system SHALL render an empty table grid when a table has no sample data and 
 - **THEN** the canvas MUST render the configured number of empty rows and configured columns
 
 #### Scenario: Render an empty table without configured columns
-- **WHEN** a custom table has an empty column configuration
+- **WHEN** an existing or imported table has an empty column configuration
 - **THEN** the designer canvas, runtime preview, and final print MUST render five equal-width virtual columns using the design-time row count
 - **AND** the virtual columns and structural rows MUST NOT be persisted to the template JSON
 

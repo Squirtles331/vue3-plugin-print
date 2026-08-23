@@ -13,6 +13,7 @@ function mountLibrary() {
   return mount(TemplateLibraryDialog, {
     props: {
       visible: true,
+      canClear: true,
       templates: [{ id: 'template-a', name: 'Dispatch note', updatedAt: '2026-08-09T00:00:00.000Z' }],
     },
     global: {

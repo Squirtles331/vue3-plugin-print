@@ -26,7 +26,7 @@ it('imports only supported valid interchange and detaches its document ID', () =
   assert.equal(parseTemplateInterchange('not json').document, null)
   assert.equal(parseTemplateInterchange(JSON.stringify({ format: 'other', formatVersion: 1 })).document, null)
 })
-it('rejects v1 interchange documents', () => {
+it('rejects unsupported interchange documents', () => {
   const legacy = {
     format: TEMPLATE_INTERCHANGE_FORMAT,
     formatVersion: 1,
@@ -39,5 +39,5 @@ it('rejects v1 interchange documents', () => {
   }
   const imported = parseTemplateInterchange(JSON.stringify(legacy))
   assert.equal(imported.document, null)
-  assert.match(required(imported.issues[0]).message, /version 1 is not supported/)
+  assert.match(required(imported.issues[0]).message, /模板文件格式不受支持/)
 })

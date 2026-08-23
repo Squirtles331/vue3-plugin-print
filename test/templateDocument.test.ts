@@ -6,7 +6,7 @@ import { getElementPropertyCapability, validateElementProperty } from '../src/pr
 import { buildTableInsertOverrides, TABLE_INSERT_MODES } from '../src/print-designer/core/tableInsertBuilder.js'
 import { normalizeTableColumns } from '../src/print-designer/core/tableModel.js'
 import { createLocalRuntimeDataDraftRepository } from '../src/print-designer/template/runtimeDataDraftRepository.js'
-import { createBlankTemplateDocument, createPublishReadyTemplatePayload, serializeTemplateDocument, validateTemplateDocument } from '../src/print-designer/template/templateDocument.js'
+import { createBlankTemplateDocument, serializeTemplateDocument, validateTemplateDocument } from '../src/print-designer/template/templateDocument.js'
 import { createLocalTemplateRepository } from '../src/print-designer/template/templateRepository.js'
 import { isRecord } from '../src/print-designer/types.js'
 import { MemoryStorage, required } from './testUtils.js'
@@ -26,20 +26,32 @@ it('new elements reserve business data for table line-item presets only', () => 
   assert.equal(labels.props.dataVariable, '')
   assert.deepEqual(labels.props.sampleData, [])
 })
-it('custom table insert keeps row dimensions without column configuration or sample data', () => {
+it('sample table insertion always uses the fixed five-column, 26-row preset', () => {
+  const sample = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.SAMPLE })
+  assert.deepEqual(normalizeTableColumns(sample.props.columns).map(column => column.key), ['id', 'name', 'qty', 'price', 'total'])
+  assert.equal(sample.props.sampleData.length, 26)
+  assert.equal(sample.props.footerData.length, 3)
+  assert.equal(sample.editorHints.rowCount, 26)
+})
+it('custom table insert keeps editable column and row dimensions without sample data', () => {
   const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM, columnCount: 3, rowCount: 4 })
-  assert.deepEqual(custom.props.columns, [])
+  assert.deepEqual(normalizeTableColumns(custom.props.columns).map(column => column.key), ['field1', 'field2', 'field3'])
   assert.deepEqual(custom.props.sampleData, [])
   assert.deepEqual(custom.props.footerData, [])
   assert.equal(custom.props.showHeader, false)
   assert.equal(custom.props.showFooter, false)
   assert.equal(custom.props.rowHeight, 13)
   assert.equal(custom.editorHints.rowCount, 4)
-  assert.equal(custom.width, 180)
+  assert.equal(custom.width, 120)
 })
-it('default custom table is an empty column configuration sized like the blank-grid preset', () => {
+it('custom table dimensions normalize to positive integers', () => {
+  const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM, columnCount: 0, rowCount: -3 })
+  assert.equal(normalizeTableColumns(custom.props.columns).length, 1)
+  assert.equal(custom.editorHints.rowCount, 1)
+})
+it('default custom table is a five by ten editable blank grid', () => {
   const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM })
-  assert.deepEqual(custom.props.columns, [])
+  assert.deepEqual(normalizeTableColumns(custom.props.columns).map(column => column.key), ['field1', 'field2', 'field3', 'field4', 'field5'])
   assert.equal(custom.editorHints.rowCount, 10)
   assert.equal(custom.props.showHeader, false)
   assert.equal(custom.props.showFooter, false)
@@ -50,7 +62,7 @@ it('default custom table is an empty column configuration sized like the blank-g
 it('empty table column configurations serialize as valid templates', () => {
   const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM })
   const document = createBlankTemplateDocument({
-    pages: [{ id: 'page-1', title: 'Page 1', elements: [createElement('table', { id: 'blank-table', pageId: 'page-1', ...custom })] }],
+    pages: [{ id: 'page-1', title: 'Page 1', elements: [createElement('table', { id: 'blank-table', pageId: 'page-1', ...custom, props: { ...custom.props, columns: [] } })] }],
   })
   const serialized = serializeTemplateDocument(document)
   assert.equal(serialized.valid, true, JSON.stringify(serialized.issues))
@@ -58,7 +70,18 @@ it('empty table column configurations serialize as valid templates', () => {
   assert.deepEqual(required(serialized.document, 'Expected serialized template document.').pages[0]?.elements[0]?.props.sampleData, [])
   assert.equal(JSON.stringify(serialized.document).includes('__pd_empty_'), false)
 })
-it('normalizes v2 table data into the safe editable cell model', () => {
+it('custom editable columns serialize without injecting structural rows', () => {
+  const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM, columnCount: 3, rowCount: 4 })
+  const document = createBlankTemplateDocument({
+    pages: [{ id: 'page-1', title: 'Page 1', elements: [createElement('table', { id: 'custom-table', pageId: 'page-1', ...custom })] }],
+  })
+  const serialized = serializeTemplateDocument(document)
+  const table = required(required(serialized.document, 'Expected serialized template document.').pages[0]?.elements[0], 'Expected serialized custom table.')
+  assert.deepEqual(normalizeTableColumns(table.props.columns).map(column => column.key), ['field1', 'field2', 'field3'])
+  assert.deepEqual(table.props.sampleData, [])
+  assert.equal(table.editorHints?.rowCount, 4)
+})
+it('normalizes canonical table data into the safe editable cell model', () => {
   const result = serializeTemplateDocument({
     schemaVersion: 2,
     pages: [{
@@ -74,7 +97,7 @@ it('normalizes v2 table data into the safe editable cell model', () => {
       }],
     }],
   })
-  const document = required(result.document, 'Expected normalized template document.')
+  const document = required(result.document, `Expected normalized template document: ${JSON.stringify(result.issues)}`)
   const table = required(document.pages[0]?.elements[0], 'Expected normalized table element.')
   assert.equal(normalizeTableColumns(table.props.columns)[0]?.key, 'amount')
   const sampleRow = required(table.props.sampleData?.[0], 'Expected normalized sample row.')
@@ -121,24 +144,41 @@ it('local repository deletes saved templates and clears only its own collection'
   assert.deepEqual(await repository.list(), [])
   assert.equal(storage.getItem('unrelated-preference'), 'preserve-me')
 })
-it('local repository rejects v1 records when they are read', async () => {
+it('local repository rejects unsupported records when they are read', async () => {
   const storage = new MemoryStorage()
-  const repository = createLocalTemplateRepository({ storage, key: 'legacy-read-templates' })
-  const legacy = { schemaVersion: 1, id: 'legacy-record', meta: { name: 'Legacy record', unit: 'mm' }, pages: [{ id: 'page-1', elements: [] }] }
-  storage.setItem('legacy-read-templates', JSON.stringify({ 'legacy-record': legacy }))
-  await assert.rejects(() => repository.get('legacy-record'), /Stored template validation failed/)
+  const repository = createLocalTemplateRepository({ storage, key: 'unsupported-read-templates' })
+  const unsupported = { schemaVersion: 1, id: 'unsupported-record', meta: { name: 'Unsupported record', unit: 'mm' }, pages: [{ id: 'page-1', elements: [] }] }
+  storage.setItem('unsupported-read-templates', JSON.stringify({ 'unsupported-record': unsupported }))
+  await assert.rejects(() => repository.get('unsupported-record'), /Stored template validation failed/)
 })
-it('rejects v1 templates instead of migrating them', () => {
+it('rejects unsupported template formats instead of converting them', () => {
   const result = validateTemplateDocument({
     schemaVersion: 1,
-    id: 'legacy-v1',
+    id: 'unsupported-format',
     pages: [{ id: 'page-1', elements: [{ ...createElement('text'), id: 'text-1' }] }],
   })
   assert.equal(result.valid, false)
   assert.equal(result.document, null)
-  assert.match(required(result.issues[0], 'Expected schema issue.').message, /Only template schema version 2/)
+  assert.match(required(result.issues[0], 'Expected schema issue.').message, /模板格式不受支持/)
 })
-it('rejects removed v1 field aliases even when a document claims schema v2', () => {
+it('requires an exact numeric format marker', () => {
+  const document = createBlankTemplateDocument()
+  const result = validateTemplateDocument({ ...document, schemaVersion: '2' })
+  assert.equal(result.valid, false)
+  assert.equal(result.document, null)
+})
+it('allows at most one auto-paginated table on each design page', () => {
+  const document = createBlankTemplateDocument({
+    pages: [{ id: 'page-1', title: 'Page 1', elements: [
+      createElement('table', { id: 'table-a', pageId: 'page-1', props: { autoPaginate: true } }),
+      createElement('table', { id: 'table-b', pageId: 'page-1', props: { autoPaginate: true } }),
+    ], groups: [] }],
+  })
+  const result = validateTemplateDocument(document)
+  assert.equal(result.valid, false)
+  assert.ok(result.issues.some(issue => issue.message.includes('只能有一个自动分页表格')))
+})
+it('rejects removed field aliases even when the format marker is current', () => {
   const result = validateTemplateDocument({
     schemaVersion: 2,
     pageSettings: { pageWidthMm: 210 },
@@ -152,7 +192,7 @@ it('rejects removed v1 field aliases even when a document claims schema v2', () 
   assert.ok(result.issues.some(issue => issue.path.endsWith('.left')))
   assert.ok(result.issues.some(issue => issue.path.endsWith('.props.headers')))
 })
-it('normalizes v2 same-page groups and reports invalid group constraints', () => {
+it('normalizes same-page groups and reports invalid group constraints', () => {
   const first = { ...createElement('text'), id: 'text-1' }
   const second = { ...createElement('text'), id: 'text-2' }
   const valid = serializeTemplateDocument({
@@ -183,16 +223,11 @@ it('runtime data drafts are isolated per template and never enter template JSON'
 })
 it('local repository surfaces corrupt browser storage', async () => {
   const storage = new MemoryStorage()
-  storage.setItem('print-template-studio:templates:v2', 'not-json')
+  storage.setItem('print-template-studio:default:templates', 'not-json')
   const repository = createLocalTemplateRepository({ storage })
   await assert.rejects(() => repository.list(), /Unable to read local template storage/)
 })
-it('publish-ready payload only exposes runtime template fields', () => {
-  const result = createPublishReadyTemplatePayload(createBlankTemplateDocument())
-  assert.equal(result.valid, true)
-  assert.deepEqual(Object.keys(required(result.payload, 'Expected publish-ready payload.')).sort(), ['id', 'meta', 'pageSettings', 'pages', 'schemaVersion'])
-})
-it('rejects a non-v2 document unit', () => {
+it('rejects a non-millimetre document unit', () => {
   const result = validateTemplateDocument({
     schemaVersion: 2,
     meta: { name: 'Legacy pixels', unit: 'px' },
@@ -220,5 +255,5 @@ it('reports unsupported reactive elements without throwing clone errors', () => 
   }))
   const result = validateTemplateDocument(template)
   assert.equal(result.valid, false)
-  assert.match(required(result.issues.find(issue => issue.path.endsWith('.type')), 'Expected unsupported element issue.').message, /Unsupported element type/)
+  assert.match(required(result.issues.find(issue => issue.path.endsWith('.type')), 'Expected unsupported element issue.').message, /不支持的元素类型/)
 })

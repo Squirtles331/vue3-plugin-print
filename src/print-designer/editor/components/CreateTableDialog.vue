@@ -14,7 +14,9 @@ const props = defineProps({
   },
 })
 const emit = defineEmits<{ confirm: [result: CreateTableResult], cancel: [] }>()
-export interface CreateTableResult { mode: TableInsertMode, columnCount?: number, rowCount: number }
+export type CreateTableResult
+  = | { mode: typeof TABLE_INSERT_MODES.SAMPLE }
+    | { mode: typeof TABLE_INSERT_MODES.CUSTOM, columnCount: number, rowCount: number }
 const mode = ref<TableInsertMode>(DEFAULT_TABLE_INSERT_MODE)
 const columnCount = ref(DEFAULT_TABLE_INSERT_COLUMN_COUNT)
 const rowCount = ref(DEFAULT_TABLE_INSERT_ROW_COUNT)
@@ -34,15 +36,15 @@ function normalizeCount(value: unknown, fallback: number): number {
   return Math.max(1, Math.round(numeric))
 }
 function confirm() {
-  const fallbackRowCount = defaultRowCountForMode(mode.value)
-  const result: CreateTableResult = {
-    mode: mode.value,
-    rowCount: normalizeCount(rowCount.value, fallbackRowCount),
-  }
   if (mode.value === TABLE_INSERT_MODES.SAMPLE) {
-    result.columnCount = normalizeCount(columnCount.value, DEFAULT_TABLE_INSERT_COLUMN_COUNT)
+    emit('confirm', { mode: TABLE_INSERT_MODES.SAMPLE })
+    return
   }
-  emit('confirm', result)
+  emit('confirm', {
+    mode: TABLE_INSERT_MODES.CUSTOM,
+    columnCount: normalizeCount(columnCount.value, DEFAULT_TABLE_INSERT_COLUMN_COUNT),
+    rowCount: normalizeCount(rowCount.value, DEFAULT_CUSTOM_TABLE_INSERT_ROW_COUNT),
+  })
 }
 function onDialogVisibleChange(value: boolean): void {
   if (!value) {
@@ -55,6 +57,7 @@ watch(() => props.visible, (visible) => {
   }
 })
 watch(mode, (value) => {
+  columnCount.value = DEFAULT_TABLE_INSERT_COLUMN_COUNT
   rowCount.value = defaultRowCountForMode(value)
 })
 </script>
@@ -86,15 +89,17 @@ watch(mode, (value) => {
         </PdRadioGroup>
       </div>
 
-      <label v-if="mode === TABLE_INSERT_MODES.SAMPLE" class="create-table-dialog__field">
-        <span>列数</span>
-        <PdInputNumber v-model="columnCount" :min="1" :step="1" />
-      </label>
+      <template v-if="mode === TABLE_INSERT_MODES.CUSTOM">
+        <label class="create-table-dialog__field">
+          <span>列数</span>
+          <PdInputNumber v-model="columnCount" :min="1" :step="1" />
+        </label>
 
-      <label class="create-table-dialog__field">
-        <span>行数</span>
-        <PdInputNumber v-model="rowCount" :min="1" :step="1" />
-      </label>
+        <label class="create-table-dialog__field">
+          <span>行数</span>
+          <PdInputNumber v-model="rowCount" :min="1" :step="1" />
+        </label>
+      </template>
     </div>
 
     <template #footer>

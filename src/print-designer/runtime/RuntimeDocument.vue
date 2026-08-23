@@ -153,7 +153,7 @@ function tableCellValue(row: unknown, column: TableColumn, element: RuntimeTempl
   const value = result.found ? result.value : runtimeTableRawCell(row, column)
   const sourceRows = tableRows(element)
   const text = tableCellDisplayValue(value, sourceRows)
-  return formatTableValue(formatTableSummaryCell(text, { pageRows: tableRows(element).filter(isRecord), totalRows: tableAllRows(element).filter(isRecord) }), column.formatter)
+  return formatTableValue(formatTableSummaryCell(text, { pageRows: tableRows(element).filter(isRecord), totalRows: tableAllRows(element).filter(isRecord), summaryFields: element.props.summaryFields }), column.formatter)
 }
 function tableSectionStyle(element: RuntimeTemplateElement, section: 'header' | 'footer'): CSSProperties {
   const style = element.style

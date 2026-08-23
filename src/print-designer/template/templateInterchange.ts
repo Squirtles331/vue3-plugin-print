@@ -52,24 +52,23 @@ export function stringifyTemplateInterchange(template: unknown, space = 2): Temp
 }
 export function parseTemplateInterchange(input: unknown): { document: TemplateDocument | null, issues: TemplateIssue[] } {
   if (typeof input !== 'string') {
-    return error('file', 'Template import must be JSON text.')
+    return error('file', '导入内容必须是设计器模板文件。')
   }
   if (input.length > TEMPLATE_LIMITS.maxSerializedCharacters) {
-    return error('file', `Template import exceeds ${TEMPLATE_LIMITS.maxSerializedCharacters} characters.`)
+    return error('file', '设计器模板文件过大，无法导入。')
   }
   let envelope: unknown
   try {
     envelope = JSON.parse(input)
   }
   catch {
-    return error('file', 'Template import is not valid JSON.')
+    return error('file', '设计器模板文件不是有效的 JSON。')
   }
   if (!isRecord(envelope) || envelope.format !== TEMPLATE_INTERCHANGE_FORMAT) {
-    return error('format', 'Template import uses an unsupported format.')
+    return error('format', '文件不是本设计器导出的模板文件。')
   }
-  const formatVersion = Number(envelope.formatVersion)
-  if (formatVersion !== TEMPLATE_INTERCHANGE_VERSION) {
-    return error('formatVersion', `Template interchange version ${envelope.formatVersion ?? 'unknown'} is not supported.`)
+  if (envelope.formatVersion !== TEMPLATE_INTERCHANGE_VERSION) {
+    return error('formatVersion', '设计器模板文件格式不受支持。')
   }
   const validation = validateTemplateDocument(envelope.template)
   if (!validation.valid || !validation.document) {

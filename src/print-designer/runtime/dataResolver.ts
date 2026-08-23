@@ -109,7 +109,7 @@ export function applyConstrainedTableTransform(rows: unknown, transform: unknown
     return { rows: source, issues: [] }
   }
   if (!isRecord(transform)) {
-    return { rows: source, issues: [{ message: 'Table transform must be a declarative object.', severity: 'error' }] }
+    return { rows: source, issues: [{ message: '表格转换必须是声明式对象。', severity: 'error' }] }
   }
   if (transform.type === 'sort' && typeof transform.by === 'string') {
     const key = transform.by
@@ -128,7 +128,7 @@ export function applyConstrainedTableTransform(rows: unknown, transform: unknown
   }
   return {
     rows: source,
-    issues: [{ code: 'invalid-table-transform', message: `Unsupported table transform: ${transform.type || 'unknown'}.`, severity: 'error' }],
+    issues: [{ code: 'invalid-table-transform', message: `不支持的表格转换：${transform.type || 'unknown'}。`, severity: 'error' }],
   }
 }
 function resolveTable(element: TemplateElement, runtimeData: UnknownRecord): RuntimeTableResult {
@@ -145,7 +145,7 @@ function resolveTable(element: TemplateElement, runtimeData: UnknownRecord): Run
     issues.push({
       code: 'disabled-table-script',
       path: `element:${element.id}`,
-      message: 'Custom table scripts are disabled at runtime. Use the declarative transform configuration instead.',
+      message: '运行时不允许执行表格脚本，请使用声明式转换配置。',
       severity: 'error',
     })
   }
@@ -172,7 +172,7 @@ function resolveMultiLabel(element: TemplateElement, runtimeData: UnknownRecord)
 export function resolveRuntimeTemplate(document: TemplateDocument | null | undefined, runtimeData: UnknownRecord = {}): RuntimeTemplateResult {
   const input = document ? clone(document) : null
   if (!input) {
-    return { document: null, issues: [{ path: 'document', message: 'A template document is required.', severity: 'error' }] }
+    return { document: null, issues: [{ path: 'document', message: '缺少模板。', severity: 'error' }] }
   }
   const issues: TemplateIssue[] = []
   const pages = (input.pages || []).map((page, pageIndex) => ({
@@ -187,7 +187,7 @@ export function resolveRuntimeTemplate(document: TemplateDocument | null | undef
             path: `pages[${pageIndex}].elements[${elementIndex}].variable`,
             elementId: element.id,
             binding: next.runtime.value.path,
-            message: `Missing binding value: ${bindingToken(next.runtime.value.path)}`,
+            message: `缺少绑定值：${bindingToken(next.runtime.value.path)}`,
             severity: 'warning',
           })
         }
@@ -201,7 +201,7 @@ export function resolveRuntimeTemplate(document: TemplateDocument | null | undef
             path: `pages[${pageIndex}].elements[${elementIndex}].props.dataVariable`,
             elementId: element.id,
             binding: next.runtime.table.dataPath,
-            message: `Missing table data: ${bindingToken(next.runtime.table.dataPath)}`,
+            message: `缺少表格数据：${bindingToken(next.runtime.table.dataPath)}`,
             severity: 'warning',
           })
         }
@@ -211,7 +211,7 @@ export function resolveRuntimeTemplate(document: TemplateDocument | null | undef
             path: `pages[${pageIndex}].elements[${elementIndex}].props.footerDataVariable`,
             elementId: element.id,
             binding: next.runtime.table.footerPath,
-            message: `Missing table footer data: ${bindingToken(next.runtime.table.footerPath)}`,
+            message: `缺少表脚数据：${bindingToken(next.runtime.table.footerPath)}`,
             severity: 'warning',
           })
         }
@@ -224,7 +224,7 @@ export function resolveRuntimeTemplate(document: TemplateDocument | null | undef
             path: `pages[${pageIndex}].elements[${elementIndex}].props.dataVariable`,
             elementId: element.id,
             binding: next.runtime.multiLabel.path,
-            message: `Missing label data: ${bindingToken(next.runtime.multiLabel.path)}`,
+            message: `缺少标签数据：${bindingToken(next.runtime.multiLabel.path)}`,
             severity: 'warning',
           })
         }

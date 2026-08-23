@@ -5,11 +5,9 @@ export const TABLE_INSERT_MODES = {
   CUSTOM: 'custom',
 } as const
 export type TableInsertMode = typeof TABLE_INSERT_MODES[keyof typeof TABLE_INSERT_MODES]
-export interface TableInsertConfig {
-  mode?: TableInsertMode
-  columnCount?: number
-  rowCount?: number
-}
+export type TableInsertConfig
+  = | { mode?: typeof TABLE_INSERT_MODES.SAMPLE }
+    | { mode: typeof TABLE_INSERT_MODES.CUSTOM, columnCount?: number, rowCount?: number }
 export const DEFAULT_TABLE_INSERT_MODE = TABLE_INSERT_MODES.SAMPLE
 export const DEFAULT_TABLE_INSERT_COLUMN_COUNT = 5
 export const DEFAULT_TABLE_INSERT_ROW_COUNT = 26
@@ -32,12 +30,10 @@ function normalizePositiveInteger(value: unknown, fallback: number): number {
   return Math.max(1, Math.round(numeric))
 }
 export function createTableInsertColumns(count = DEFAULT_TABLE_INSERT_COLUMN_COUNT, { mode = DEFAULT_TABLE_INSERT_MODE }: { mode?: TableInsertMode } = {}): TableColumn[] {
-  if (mode === TABLE_INSERT_MODES.CUSTOM) {
-    return []
-  }
   const columnCount = normalizePositiveInteger(count, DEFAULT_TABLE_INSERT_COLUMN_COUNT)
+  const useSampleColumns = mode === TABLE_INSERT_MODES.SAMPLE
   return Array.from({ length: columnCount }, (_, index): TableColumn => {
-    if (LINE_ITEM_COLUMNS[index]) {
+    if (useSampleColumns && LINE_ITEM_COLUMNS[index]) {
       return { ...LINE_ITEM_COLUMNS[index] }
     }
     return {
@@ -95,15 +91,14 @@ function createInsertedTableSize(columnCount: number, rowCount: number, footerRo
   }
 }
 export function buildTableInsertOverrides(config: TableInsertConfig = {}) {
-  const mode = config.mode ?? DEFAULT_TABLE_INSERT_MODE
-  const columnCount = config.columnCount ?? DEFAULT_TABLE_INSERT_COLUMN_COUNT
-  const rowCount = config.rowCount ?? (mode === TABLE_INSERT_MODES.CUSTOM ? DEFAULT_CUSTOM_TABLE_INSERT_ROW_COUNT : DEFAULT_TABLE_INSERT_ROW_COUNT)
-  const normalizedColumnCount = mode === TABLE_INSERT_MODES.CUSTOM
-    ? DEFAULT_TABLE_INSERT_COLUMN_COUNT
-    : normalizePositiveInteger(columnCount, DEFAULT_TABLE_INSERT_COLUMN_COUNT)
-  const fallbackRowCount = mode === TABLE_INSERT_MODES.CUSTOM ? DEFAULT_CUSTOM_TABLE_INSERT_ROW_COUNT : DEFAULT_TABLE_INSERT_ROW_COUNT
+  const isCustom = config.mode === TABLE_INSERT_MODES.CUSTOM
+  const mode = isCustom ? TABLE_INSERT_MODES.CUSTOM : TABLE_INSERT_MODES.SAMPLE
+  const columnCount = isCustom ? config.columnCount : DEFAULT_TABLE_INSERT_COLUMN_COUNT
+  const rowCount = isCustom ? config.rowCount : DEFAULT_TABLE_INSERT_ROW_COUNT
+  const normalizedColumnCount = normalizePositiveInteger(columnCount, DEFAULT_TABLE_INSERT_COLUMN_COUNT)
+  const fallbackRowCount = isCustom ? DEFAULT_CUSTOM_TABLE_INSERT_ROW_COUNT : DEFAULT_TABLE_INSERT_ROW_COUNT
   const normalizedRowCount = normalizePositiveInteger(rowCount, fallbackRowCount)
-  const isSample = mode === TABLE_INSERT_MODES.SAMPLE
+  const isSample = !isCustom
   const columns = createTableInsertColumns(normalizedColumnCount, { mode })
   const sampleData = isSample ? createSampleTableRows(columns, normalizedRowCount) : []
   const footerData = isSample ? createTableSummaryRows(columns) : []

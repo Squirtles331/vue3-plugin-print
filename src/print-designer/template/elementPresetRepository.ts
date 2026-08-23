@@ -3,7 +3,7 @@ import type { ElementPreset, ElementPresetBlueprint, ElementPresetRepository, Te
 import { createElement, isElementType } from '../core/elementFactory.js'
 import { isRecord } from '../types.js'
 
-const DEFAULT_STORAGE_KEY = 'print-template-studio:element-presets:v1'
+const DEFAULT_STORAGE_KEY = 'print-template-studio:default:element-presets'
 interface ElementPresetRepositoryOptions {
   storage?: Storage | null
   key?: string

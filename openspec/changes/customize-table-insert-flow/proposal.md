@@ -7,7 +7,7 @@ This change improves the table insertion experience now so the editor behaves li
 ## What Changes
 
 - Add a table creation confirmation flow that appears when a table is dropped onto the canvas.
-- Support two insertion modes: a sample-data table for demonstration and a custom empty table for real layout work.
+- Support two insertion modes: a fixed sample-data preset for demonstration and a dimension-configured custom empty table for real layout work.
 - Introduce explicit design-time empty-table structure so row count is represented without polluting runtime data fields.
 - Remove the canvas fallback that renders fake product rows when no table data exists.
 - Keep non-table drag-and-drop behavior unchanged.

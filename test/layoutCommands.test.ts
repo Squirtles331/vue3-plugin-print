@@ -74,6 +74,13 @@ describe('layout commands', () => {
     expect(state.calls).toHaveLength(2)
     expect(required(state.objectsById.alpha).x).toBe(10)
     expect(required(state.objectsById.beta).x).toBe(54)
+    required(command).execute()
+    state.applyObjectPatches([{ id: 'alpha', patch: { x: 6 } }, { id: 'beta', patch: { x: 6 } }])
+    required(command).setPatches([{ id: 'alpha', patch: { x: 6 } }, { id: 'beta', patch: { x: 6 } }])
+    required(command).undo()
+    expect(required(state.objectsById.alpha).x).toBe(10)
+    required(command).execute()
+    expect(required(state.objectsById.alpha).x).toBe(6)
     const serialized = serializeTemplateDocument({
       schemaVersion: 2,
       id: 'layout-document',

@@ -19,9 +19,13 @@ The system SHALL show a table creation confirmation dialog when a table element 
 The system SHALL allow the user to create either a sample-data table or a custom empty table from the insert dialog.
 
 #### Scenario: Create sample-data table
-- **WHEN** the user selects the sample-data option and confirms
-- **THEN** the inserted table MUST include the configured demonstration data strategy for design-time preview
+- **WHEN** the user selects the sample-data option
+- **THEN** the dialog MUST NOT show row-count or column-count inputs
+- **AND WHEN** the user confirms
+- **THEN** the inserted table MUST use the fixed five-column, 26-row demonstration preset
 
 #### Scenario: Create custom empty table
-- **WHEN** the user selects the custom table option and confirms
-- **THEN** the inserted table MUST use the configured row and column counts without injecting unrelated fake sample rows
+- **WHEN** the user selects the custom table option
+- **THEN** the dialog MUST show required row-count and column-count inputs defaulting to ten rows and five columns
+- **AND WHEN** the user confirms
+- **THEN** the inserted table MUST use the normalized positive row and column counts without injecting unrelated fake sample rows

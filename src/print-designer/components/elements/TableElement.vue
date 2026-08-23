@@ -211,7 +211,7 @@ function displayValue(row: TableRow | null | undefined, column: TableColumn): st
   const resolved = resolveRelativeRecordPath(row, column.valuePath)
   const value = resolved.found ? resolved.value : rawCell(row, column)
   const text = tableCellDisplayValue(value, sourceRows.value)
-  return formatTableValue(formatTableSummaryCell(text, { pageRows: sourceRows.value, totalRows: sourceRows.value }), column.formatter)
+  return formatTableValue(formatTableSummaryCell(text, { pageRows: sourceRows.value, totalRows: sourceRows.value, summaryFields: props.object.props.summaryFields }), column.formatter)
 }
 function isCellSelected(rowIndex: number, colField: string, section: 'body' | 'footer'): boolean {
   return tableSelection.value?.tableId === props.object.id

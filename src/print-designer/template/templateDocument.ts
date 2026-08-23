@@ -2,6 +2,7 @@ import type { ElementProperties, ElementStyle, TemplateDocument, TemplateElement
 import { createElement, getElementSizeRule, isElementType } from '../core/elementFactory.js'
 import { validateElementProperties } from '../core/propertyCapabilities.js'
 import { normalizeTableRowHeights, normalizeTableRows } from '../core/tableModel.js'
+import { isRecord } from '../types.js'
 
 export const TEMPLATE_SCHEMA_VERSION = 2
 export const TEMPLATE_LIMITS = Object.freeze({
@@ -102,7 +103,7 @@ function stripEditorState(page: unknown, index: number): TemplatePage {
 }
 function normalizeTableProps(sourceProps: unknown): ElementProperties {
   const source = object(sourceProps)
-  const { customScript, customScriptVariable, ...props } = source
+  const props = source
   const normalizeColumn = (column: unknown) => {
     const value = object(column)
     return {
@@ -164,8 +165,8 @@ function normalizeElement(element: unknown, index: number, pageId: string): Temp
     ...elementData,
     id: text(source.id, `${pageId}-element-${index + 1}`),
     pageId,
-    x: source.x,
-    y: source.y,
+    ...(source.x != null ? { x: source.x } : {}),
+    ...(source.y != null ? { y: source.y } : {}),
     rotation: source.rotation,
     variable: source.variable,
     visible: source.visible,
@@ -207,7 +208,7 @@ function normalizePageSettings(value: unknown = {}): TemplatePageSettings {
   const printMarks = object(source.printMarks)
   return {
     paper: {
-      preset: text(paper.preset ?? source.paperPreset, DEFAULT_PAPER.preset),
+      preset: text(paper.preset, DEFAULT_PAPER.preset),
       widthMm,
       heightMm,
       orientation: widthMm > heightMm ? 'landscape' : 'portrait',
@@ -264,16 +265,16 @@ function addRawBoundedIssues(rawTemplate: unknown, issues: TemplateIssue[]): voi
     return total + (Array.isArray(elements) ? elements.length : 0)
   }, 0)
   if (pages.length > TEMPLATE_LIMITS.maxPages) {
-    issues.push({ path: 'pages', message: `A template supports at most ${TEMPLATE_LIMITS.maxPages} pages.`, severity: 'error' })
+    issues.push({ path: 'pages', message: `模板最多支持 ${TEMPLATE_LIMITS.maxPages} 个设计页。`, severity: 'error' })
   }
   if (totalElements > TEMPLATE_LIMITS.maxElements) {
-    issues.push({ path: 'pages', message: `A template supports at most ${TEMPLATE_LIMITS.maxElements} elements.`, severity: 'error' })
+    issues.push({ path: 'pages', message: `模板最多支持 ${TEMPLATE_LIMITS.maxElements} 个元素。`, severity: 'error' })
   }
   pages.forEach((page, pageIndex) => {
     const pageSource = object(page)
     const elements = Array.isArray(pageSource.elements) ? pageSource.elements : []
     if (elements.length > TEMPLATE_LIMITS.maxElementsPerPage) {
-      issues.push({ path: `pages[${pageIndex}].elements`, message: `A page supports at most ${TEMPLATE_LIMITS.maxElementsPerPage} elements.`, severity: 'error' })
+      issues.push({ path: `pages[${pageIndex}].elements`, message: `每个设计页最多支持 ${TEMPLATE_LIMITS.maxElementsPerPage} 个元素。`, severity: 'error' })
     }
     elements.forEach((element, elementIndex) => {
       const elementSource = object(element)
@@ -284,14 +285,14 @@ function addRawBoundedIssues(rawTemplate: unknown, issues: TemplateIssue[]): voi
       ['x', 'y', 'width', 'height', 'rotation', 'zIndex'].forEach((key) => {
         const value = elementSource[key]
         if (value != null && !Number.isFinite(Number(value))) {
-          issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].${key}`, message: `${key} must be numeric.`, severity: 'error' })
+          issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].${key}`, message: `${key} 必须是数值。`, severity: 'error' })
         }
       })
       if (elementSource.width != null && (Number(elementSource.width) < rule.minWidth || Number(elementSource.width) > rule.maxWidth)) {
-        issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].width`, message: `width must be between ${rule.minWidth} and ${rule.maxWidth}.`, severity: 'error' })
+        issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].width`, message: `width 必须介于 ${rule.minWidth} 和 ${rule.maxWidth} 之间。`, severity: 'error' })
       }
       if (elementSource.height != null && (Number(elementSource.height) < rule.minHeight || Number(elementSource.height) > rule.maxHeight)) {
-        issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].height`, message: `height must be between ${rule.minHeight} and ${rule.maxHeight}.`, severity: 'error' })
+        issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].height`, message: `height 必须介于 ${rule.minHeight} 和 ${rule.maxHeight} 之间。`, severity: 'error' })
       }
     })
   })
@@ -351,7 +352,7 @@ function addRemovedFieldIssues(rawTemplate: unknown, issues: TemplateIssue[]): v
   const pageSettings = object(source.pageSettings)
   REMOVED_PAGE_SETTINGS_FIELDS.forEach((field) => {
     if (Object.hasOwn(pageSettings, field)) {
-      issues.push({ path: `pageSettings.${field}`, message: `${field} was removed; use the v2 canonical field.`, severity: 'error' })
+      issues.push({ path: `pageSettings.${field}`, message: `字段 ${field} 不属于当前模板格式。`, severity: 'error' })
     }
   });
   (Array.isArray(source.pages) ? source.pages : []).forEach((page, pageIndex) => {
@@ -360,7 +361,7 @@ function addRemovedFieldIssues(rawTemplate: unknown, issues: TemplateIssue[]): v
       const elementSource = object(element)
       REMOVED_ELEMENT_FIELDS.forEach((field) => {
         if (Object.hasOwn(object(element), field)) {
-          issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].${field}`, message: `${field} was removed; use the v2 canonical field.`, severity: 'error' })
+          issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].${field}`, message: `字段 ${field} 不属于当前模板格式。`, severity: 'error' })
         }
       })
       if (elementSource.type !== 'table') {
@@ -369,13 +370,13 @@ function addRemovedFieldIssues(rawTemplate: unknown, issues: TemplateIssue[]): v
       const props = object(elementSource.props)
       REMOVED_TABLE_PROP_FIELDS.forEach((field) => {
         if (Object.hasOwn(props, field)) {
-          issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].props.${field}`, message: `${field} was removed; use the v2 table field.`, severity: 'error' })
+          issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].props.${field}`, message: `字段 ${field} 不属于当前表格格式。`, severity: 'error' })
         }
       });
       (Array.isArray(props.columns) ? props.columns : []).forEach((column, columnIndex) => {
         REMOVED_TABLE_COLUMN_FIELDS.forEach((field) => {
           if (Object.hasOwn(object(column), field)) {
-            issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].props.columns[${columnIndex}].${field}`, message: `${field} was removed; use the v2 column field.`, severity: 'error' })
+            issues.push({ path: `pages[${pageIndex}].elements[${elementIndex}].props.columns[${columnIndex}].${field}`, message: `字段 ${field} 不属于当前表格列格式。`, severity: 'error' })
           }
         })
       })
@@ -396,19 +397,19 @@ function addRawGroupIssues(rawTemplate: unknown, issues: TemplateIssue[]): void 
       const groupSource = object(group)
       const id = String(groupSource.id || '').trim()
       if (!id || groupIds.has(id)) {
-        issues.push({ path: `${path}.id`, message: 'Group id must be unique.', severity: 'error' })
+        issues.push({ path: `${path}.id`, message: '分组 ID 必须唯一。', severity: 'error' })
       }
       groupIds.add(id)
       const ids = Array.isArray(groupSource.elementIds) ? groupSource.elementIds.map(item => String(item || '').trim()) : []
       if (ids.length < 2 || new Set(ids).size !== ids.length) {
-        issues.push({ path: `${path}.elementIds`, message: 'A group must contain at least two unique elements.', severity: 'error' })
+        issues.push({ path: `${path}.elementIds`, message: '一个分组必须包含至少两个不同元素。', severity: 'error' })
       }
       ids.forEach((elementId) => {
         if (!elementIds.has(elementId)) {
-          issues.push({ path: `${path}.elementIds`, message: 'Group members must belong to the same page.', severity: 'error' })
+          issues.push({ path: `${path}.elementIds`, message: '分组成员必须属于同一个设计页。', severity: 'error' })
         }
         if (claimedElementIds.has(elementId)) {
-          issues.push({ path: `${path}.elementIds`, message: 'An element can belong to only one group.', severity: 'error' })
+          issues.push({ path: `${path}.elementIds`, message: '一个元素只能属于一个分组。', severity: 'error' })
         }
         claimedElementIds.add(elementId)
       })
@@ -417,7 +418,7 @@ function addRawGroupIssues(rawTemplate: unknown, issues: TemplateIssue[]): void 
 }
 function addStringSizeIssues(value: unknown, path: string, issues: TemplateIssue[], visited = new WeakSet<object>()): void {
   if (typeof value === 'string' && value.length > TEMPLATE_LIMITS.maxStringCharacters) {
-    issues.push({ path, message: `Value exceeds ${TEMPLATE_LIMITS.maxStringCharacters} characters.`, severity: 'error' })
+    issues.push({ path, message: `字段内容不能超过 ${TEMPLATE_LIMITS.maxStringCharacters} 个字符。`, severity: 'error' })
     return
   }
   if (!value || typeof value !== 'object' || visited.has(value)) {
@@ -450,56 +451,145 @@ export function createBlankTemplateDocument(overrides: UnknownRecord = {}): Temp
   }
   return normalizeSource({ ...document, ...clone(overrides) })
 }
+function addRequiredFieldIssue(issues: TemplateIssue[], source: UnknownRecord, field: string, path: string, predicate: (value: unknown) => boolean): void {
+  if (!Object.hasOwn(source, field) || !predicate(source[field])) {
+    issues.push({ path, message: '模板字段缺失或类型不正确。', severity: 'error' })
+  }
+}
+function addUnexpectedFieldIssues(issues: TemplateIssue[], source: UnknownRecord, allowed: readonly string[], path: string): void {
+  const allowedFields = new Set(allowed)
+  Object.keys(source).filter(field => !allowedFields.has(field)).forEach((field) => {
+    issues.push({ path: path ? `${path}.${field}` : field, message: `字段 ${field} 不属于当前模板格式。`, severity: 'error' })
+  })
+}
+function addCanonicalStructureIssues(rawTemplate: UnknownRecord, issues: TemplateIssue[]): void {
+  const nonEmptyString = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0
+  const stringValue = (value: unknown): boolean => typeof value === 'string'
+  const finiteNumber = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value)
+  const booleanValue = (value: unknown): boolean => typeof value === 'boolean'
+  const recordValue = (value: unknown): boolean => isRecord(value)
+  addUnexpectedFieldIssues(issues, rawTemplate, ['schemaVersion', 'id', 'meta', 'pageSettings', 'pages'], '')
+  addRequiredFieldIssue(issues, rawTemplate, 'id', 'id', nonEmptyString)
+  addRequiredFieldIssue(issues, rawTemplate, 'meta', 'meta', recordValue)
+  addRequiredFieldIssue(issues, rawTemplate, 'pageSettings', 'pageSettings', recordValue)
+  addRequiredFieldIssue(issues, rawTemplate, 'pages', 'pages', Array.isArray)
+
+  const meta = object(rawTemplate.meta)
+  addUnexpectedFieldIssues(issues, meta, ['name', 'unit', 'createdAt', 'updatedAt'], 'meta')
+  addRequiredFieldIssue(issues, meta, 'name', 'meta.name', nonEmptyString)
+  addRequiredFieldIssue(issues, meta, 'unit', 'meta.unit', value => value === 'mm')
+  addRequiredFieldIssue(issues, meta, 'createdAt', 'meta.createdAt', nonEmptyString)
+  addRequiredFieldIssue(issues, meta, 'updatedAt', 'meta.updatedAt', nonEmptyString)
+
+  const pageSettings = object(rawTemplate.pageSettings)
+  const paper = object(pageSettings.paper)
+  const margin = object(pageSettings.margin)
+  addUnexpectedFieldIssues(issues, pageSettings, ['paper', 'margin', 'background', 'cornerMarks', 'headerLine', 'footerLine', 'printMarks'], 'pageSettings')
+  addUnexpectedFieldIssues(issues, paper, ['preset', 'widthMm', 'heightMm', 'orientation'], 'pageSettings.paper')
+  addUnexpectedFieldIssues(issues, margin, ['top', 'right', 'bottom', 'left'], 'pageSettings.margin')
+  addRequiredFieldIssue(issues, pageSettings, 'paper', 'pageSettings.paper', recordValue)
+  addRequiredFieldIssue(issues, pageSettings, 'margin', 'pageSettings.margin', recordValue)
+  addRequiredFieldIssue(issues, pageSettings, 'background', 'pageSettings.background', stringValue)
+  addRequiredFieldIssue(issues, paper, 'preset', 'pageSettings.paper.preset', nonEmptyString)
+  addRequiredFieldIssue(issues, paper, 'widthMm', 'pageSettings.paper.widthMm', finiteNumber)
+  addRequiredFieldIssue(issues, paper, 'heightMm', 'pageSettings.paper.heightMm', finiteNumber)
+  addRequiredFieldIssue(issues, paper, 'orientation', 'pageSettings.paper.orientation', value => value === 'portrait' || value === 'landscape')
+  ;(['top', 'right', 'bottom', 'left'] as const).forEach(field => addRequiredFieldIssue(issues, margin, field, `pageSettings.margin.${field}`, finiteNumber))
+
+  const pages = Array.isArray(rawTemplate.pages) ? rawTemplate.pages : []
+  if (!pages.length) {
+    issues.push({ path: 'pages', message: '模板至少需要一个设计页。', severity: 'error' })
+  }
+  pages.forEach((page, pageIndex) => {
+    const pageSource = object(page)
+    const pagePath = `pages[${pageIndex}]`
+    addUnexpectedFieldIssues(issues, pageSource, ['id', 'title', 'elements', 'groups'], pagePath)
+    addRequiredFieldIssue(issues, pageSource, 'id', `${pagePath}.id`, nonEmptyString)
+    addRequiredFieldIssue(issues, pageSource, 'title', `${pagePath}.title`, stringValue)
+    addRequiredFieldIssue(issues, pageSource, 'elements', `${pagePath}.elements`, Array.isArray)
+    addRequiredFieldIssue(issues, pageSource, 'groups', `${pagePath}.groups`, Array.isArray)
+    const elements = Array.isArray(pageSource.elements) ? pageSource.elements : []
+    elements.forEach((element, elementIndex) => {
+      const elementSource = object(element)
+      const path = `${pagePath}.elements[${elementIndex}]`
+      addUnexpectedFieldIssues(issues, elementSource, ['id', 'pageId', 'type', 'name', 'x', 'y', 'width', 'height', 'content', 'variable', 'visible', 'printable', 'locked', 'repeatPerPage', 'rotation', 'zIndex', 'editorHints', 'props', 'style'], path)
+      ;(['id', 'pageId', 'type', 'name', 'content', 'variable'] as const).forEach(field => addRequiredFieldIssue(issues, elementSource, field, `${path}.${field}`, stringValue))
+      ;(['x', 'y', 'width', 'height', 'rotation', 'zIndex'] as const).forEach(field => addRequiredFieldIssue(issues, elementSource, field, `${path}.${field}`, finiteNumber))
+      ;(['visible', 'printable', 'locked', 'repeatPerPage'] as const).forEach(field => addRequiredFieldIssue(issues, elementSource, field, `${path}.${field}`, booleanValue))
+      addRequiredFieldIssue(issues, elementSource, 'props', `${path}.props`, recordValue)
+      addRequiredFieldIssue(issues, elementSource, 'style', `${path}.style`, recordValue)
+      if (elementSource.pageId !== pageSource.id) {
+        issues.push({ path: `${path}.pageId`, message: '元素所属设计页与所在设计页不一致。', severity: 'error' })
+      }
+      if (elementSource.editorHints != null) {
+        addUnexpectedFieldIssues(issues, object(elementSource.editorHints), ['omitRows', 'rowCount'], `${path}.editorHints`)
+      }
+    })
+    const groups = Array.isArray(pageSource.groups) ? pageSource.groups : []
+    groups.forEach((group, groupIndex) => {
+      const groupSource = object(group)
+      const path = `${pagePath}.groups[${groupIndex}]`
+      addUnexpectedFieldIssues(issues, groupSource, ['id', 'name', 'elementIds'], path)
+      addRequiredFieldIssue(issues, groupSource, 'id', `${path}.id`, nonEmptyString)
+      addRequiredFieldIssue(issues, groupSource, 'name', `${path}.name`, stringValue)
+      addRequiredFieldIssue(issues, groupSource, 'elementIds', `${path}.elementIds`, value => Array.isArray(value) && value.every(nonEmptyString))
+    })
+    const automaticTables = elements.filter(element => object(element).type === 'table' && object(object(element).props).autoPaginate === true)
+    if (automaticTables.length > 1) {
+      issues.push({ path: `${pagePath}.elements`, message: '每个设计页只能有一个自动分页表格。', severity: 'error' })
+    }
+  })
+}
 export function validateTemplateDocument(source: unknown): TemplateResult {
   const issues: TemplateIssue[] = []
+  if (!isRecord(source)) {
+    return { valid: false, document: null, issues: [{ path: 'document', message: '模板必须是 JSON 对象。', severity: 'error' }] }
+  }
   const rawTemplate = object(source)
-  const version = Number(rawTemplate.schemaVersion)
-  if (version !== TEMPLATE_SCHEMA_VERSION) {
+  if (rawTemplate.schemaVersion !== TEMPLATE_SCHEMA_VERSION) {
     return {
       valid: false,
       document: null,
       issues: [{
         path: 'schemaVersion',
-        message: `Only template schema version ${TEMPLATE_SCHEMA_VERSION} is supported.`,
+        message: '模板格式不受支持。',
         severity: 'error',
       }],
     }
   }
   try {
     if (JSON.stringify(rawTemplate || {}).length > TEMPLATE_LIMITS.maxSerializedCharacters) {
-      issues.push({ path: 'document', message: `Template exceeds ${TEMPLATE_LIMITS.maxSerializedCharacters} serialized characters.`, severity: 'error' })
+      issues.push({ path: 'document', message: `模板内容不能超过 ${TEMPLATE_LIMITS.maxSerializedCharacters} 个序列化字符。`, severity: 'error' })
     }
   }
   catch {
-    issues.push({ path: 'document', message: 'Template must be serializable JSON data.', severity: 'error' })
+    issues.push({ path: 'document', message: '模板必须是可序列化的 JSON 数据。', severity: 'error' })
   }
   addStringSizeIssues(rawTemplate, 'document', issues)
+  addCanonicalStructureIssues(rawTemplate, issues)
   const rawMeta = object(rawTemplate.meta)
   if (rawMeta.unit && rawMeta.unit !== 'mm') {
-    issues.push({ path: 'meta.unit', message: 'Template unit must be mm.', severity: 'error' })
+    issues.push({ path: 'meta.unit', message: '模板单位必须是 mm。', severity: 'error' })
   }
   addRemovedFieldIssues(rawTemplate, issues)
   addRawBoundedIssues(rawTemplate, issues)
   addRawGroupIssues(rawTemplate, issues)
   const document = normalizeSource(source)
-  if (!Array.isArray(document.pages) || !document.pages.length) {
-    issues.push({ path: 'pages', message: 'A template requires at least one page.', severity: 'error' })
-  }
   const pageIds = new Set()
   const elementIds = new Set()
   document.pages.forEach((page, pageIndex) => {
     if (!page.id || pageIds.has(page.id)) {
-      issues.push({ path: `pages[${pageIndex}].id`, message: 'Page id must be unique.', severity: 'error' })
+      issues.push({ path: `pages[${pageIndex}].id`, message: '设计页 ID 必须唯一。', severity: 'error' })
     }
     pageIds.add(page.id);
     (page.elements || []).forEach((element, elementIndex) => {
       const path = `pages[${pageIndex}].elements[${elementIndex}]`
       if (!element?.id || elementIds.has(element.id)) {
-        issues.push({ path: `${path}.id`, message: 'Element id must be unique.', severity: 'error' })
+        issues.push({ path: `${path}.id`, message: '元素 ID 必须唯一。', severity: 'error' })
       }
       elementIds.add(element.id)
       if (!isElementType(element?.type)) {
-        issues.push({ path: `${path}.type`, message: `Unsupported element type: ${element?.type || 'unknown'}.`, severity: 'error' })
+        issues.push({ path: `${path}.type`, message: `不支持的元素类型：${element?.type || 'unknown'}。`, severity: 'error' })
       }
       validateElementProperties(element).forEach((issue: TemplateIssue) => {
         issues.push({ ...issue, path: `${path}.${issue.path}` })
@@ -509,18 +599,22 @@ export function validateTemplateDocument(source: unknown): TemplateResult {
   const paper = document.pageSettings.paper
   const margin = document.pageSettings.margin
   if (margin.left + margin.right >= paper.widthMm || margin.top + margin.bottom >= paper.heightMm) {
-    issues.push({ path: 'pageSettings.margin', message: 'Margins must leave a positive printable area.', severity: 'error' })
+    issues.push({ path: 'pageSettings.margin', message: '页边距必须保留有效的可打印区域。', severity: 'error' })
   }
-  return { valid: !issues.some(item => item.severity === 'error'), document, issues }
+  const valid = !issues.some(item => item.severity === 'error')
+  return { valid, document: valid ? document : null, issues }
 }
 export function serializeTemplateDocument(template: unknown, metadata: UnknownRecord = {}): TemplateResult {
-  const sourceResult = validateTemplateDocument(template)
-  if (!sourceResult.valid) {
-    return sourceResult
+  const rawTemplate = object(template)
+  if (rawTemplate.schemaVersion !== TEMPLATE_SCHEMA_VERSION) {
+    return validateTemplateDocument(template)
   }
-  const source = sourceResult.document
-  if (!source)
-    return sourceResult
+  const inputIssues: TemplateIssue[] = []
+  addRemovedFieldIssues(rawTemplate, inputIssues)
+  if (inputIssues.length) {
+    return { valid: false, document: null, issues: inputIssues }
+  }
+  const source = normalizeSource(template)
   const now = new Date().toISOString()
   const document = normalizeSource({
     ...source,
@@ -533,24 +627,4 @@ export function serializeTemplateDocument(template: unknown, metadata: UnknownRe
     },
   })
   return validateTemplateDocument(document)
-}
-export function createPublishReadyTemplatePayload(template: unknown): { valid: boolean, document: TemplateDocument | null, issues: TemplateIssue[], payload: TemplateDocument | null } {
-  const result = serializeTemplateDocument(template)
-  if (!result.valid) {
-    return { ...result, payload: null }
-  }
-  const document = result.document
-  if (!document)
-    return { ...result, payload: null }
-  const { schemaVersion, id, meta, pageSettings, pages } = document
-  return {
-    ...result,
-    payload: {
-      schemaVersion,
-      id,
-      meta: { name: meta.name, unit: meta.unit, createdAt: meta.createdAt, updatedAt: meta.updatedAt },
-      pageSettings,
-      pages,
-    },
-  }
 }

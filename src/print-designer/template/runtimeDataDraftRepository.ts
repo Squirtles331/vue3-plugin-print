@@ -57,7 +57,7 @@ function writeCollection(storage: Storage | null, key: string, value: Record<str
  * Stores design-time example data separately from the template document.
  * The draft is never included in repository saves, exports, or print payloads.
  */
-export function createLocalRuntimeDataDraftRepository({ storage = getBrowserStorage(), key = 'print-template-studio:runtime-data-drafts:v2' }: LocalRuntimeDataDraftRepositoryOptions = {}): RuntimeDataDraftRepository {
+export function createLocalRuntimeDataDraftRepository({ storage = getBrowserStorage(), key = 'print-template-studio:default:runtime-data-drafts' }: LocalRuntimeDataDraftRepositoryOptions = {}): RuntimeDataDraftRepository {
   return {
     async get(templateId) {
       const id = String(templateId || '').trim()

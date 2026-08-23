@@ -34,12 +34,15 @@ for (const file of ['dist/index.js', 'dist/index.cjs']) {
   assert.doesNotMatch(source, /element-plus|@element-plus\/icons-vue/, `${file} must not reference Element Plus.`)
 }
 const declarations = readFileSync('dist/index.d.ts', 'utf8')
-for (const publicType of ['PrintTemplateStudio', 'PrintPolicy', 'TemplateDocument', 'TemplateRepository']) {
+for (const publicType of ['PrintTemplateStudio', 'PrintPolicy', 'PrintTemplateStudioErrorCode', 'TemplateDocument', 'TemplateRepository', 'TemplateSummary']) {
   assert.match(declarations, new RegExp(`\\b${publicType}\\b`), `Type declarations must expose ${publicType}.`)
 }
 const publicTypes = readFileSync('dist/print-designer/types.d.ts', 'utf8')
-for (const publicType of ['whenReady', 'allowIncomplete']) {
+for (const publicType of ['whenReady', 'loadTemplate', 'getTemplate', 'setRuntimeData', 'allowIncomplete']) {
   assert.match(publicTypes, new RegExp(`\\b${publicType}\\b`), `Generated public types must expose ${publicType}.`)
+}
+for (const removedExport of ['serializeTemplateDocument', 'createPublishReadyTemplatePayload', 'TEMPLATE_SCHEMA_VERSION']) {
+  assert.doesNotMatch(declarations, new RegExp(`\\b${removedExport}\\b`), `Type declarations must not expose ${removedExport}.`)
 }
 const npmCli = process.env.npm_execpath
 if (!npmCli) {

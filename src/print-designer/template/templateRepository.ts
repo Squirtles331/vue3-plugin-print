@@ -1,8 +1,8 @@
-import type { TemplateDocument, TemplateIssue, TemplateRepository } from '../types.js'
+import type { TemplateDocument, TemplateIssue, TemplateRepository, TemplateSummary } from '../types.js'
 import { isRecord } from '../types.js'
-import { createBlankTemplateDocument, serializeTemplateDocument, validateTemplateDocument } from './templateDocument.js'
+import { createBlankTemplateDocument, validateTemplateDocument } from './templateDocument.js'
 
-const DEFAULT_STORAGE_KEY = 'print-template-studio:templates:v2'
+const DEFAULT_STORAGE_KEY = 'print-template-studio:default:templates'
 interface LocalTemplateRepositoryOptions {
   storage?: Storage | null
   key?: string
@@ -11,11 +11,6 @@ interface RestTemplateRepositoryOptions {
   baseUrl?: string
   fetchImpl?: typeof fetch
   getHeaders?: () => Record<string, string>
-}
-interface TemplateSummary {
-  id: string
-  name: string
-  updatedAt: string
 }
 class TemplateValidationError extends Error {
   readonly issues: TemplateIssue[]
@@ -78,15 +73,21 @@ function normalizeRepositoryDocument(document: unknown): TemplateDocument {
     throw new TemplateValidationError('Stored template validation failed.', result.issues)
   return result.document
 }
-function templateSummary(value: unknown): TemplateSummary | null {
-  if (!isRecord(value) || typeof value.id !== 'string')
-    return null
-  const meta = isRecord(value.meta) ? value.meta : {}
+function documentSummary(document: TemplateDocument): TemplateSummary {
   return {
-    id: value.id,
-    name: typeof meta.name === 'string' && meta.name ? meta.name : 'Untitled print template',
-    updatedAt: typeof meta.updatedAt === 'string' ? meta.updatedAt : '',
+    id: document.id,
+    name: document.meta.name,
+    updatedAt: document.meta.updatedAt,
   }
+}
+function normalizeTemplateSummary(value: unknown): TemplateSummary {
+  if (!isRecord(value)
+    || typeof value.id !== 'string'
+    || typeof value.name !== 'string'
+    || typeof value.updatedAt !== 'string') {
+    throw new Error('Template list response contains an invalid summary.')
+  }
+  return { id: value.id, name: value.name, updatedAt: value.updatedAt }
 }
 export function createLocalTemplateRepository({ storage = getBrowserStorage(), key = DEFAULT_STORAGE_KEY }: LocalTemplateRepositoryOptions = {}): TemplateRepository {
   return {
@@ -95,8 +96,8 @@ export function createLocalTemplateRepository({ storage = getBrowserStorage(), k
     },
     async list() {
       return Object.values(readCollection(storage, key))
-        .map(templateSummary)
-        .filter((summary): summary is TemplateSummary => summary !== null)
+        .map(normalizeRepositoryDocument)
+        .map(documentSummary)
         .sort((left, right) => String(right.updatedAt).localeCompare(String(left.updatedAt)))
     },
     async get(id: string) {
@@ -104,7 +105,7 @@ export function createLocalTemplateRepository({ storage = getBrowserStorage(), k
       return document ? clone(normalizeRepositoryDocument(document)) : null
     },
     async save(document: TemplateDocument) {
-      const result = serializeTemplateDocument(document)
+      const result = validateTemplateDocument(document)
       if (!result.valid || !result.document)
         throw new TemplateValidationError('Template validation failed.', result.issues)
       const collection = readCollection(storage, key)
@@ -168,14 +169,14 @@ export function createRestTemplateRepository({ baseUrl, fetchImpl = globalThis.f
       const value = await request('/templates')
       if (!Array.isArray(value))
         throw new Error('Template list response must be an array.')
-      return value.map(templateSummary).filter((summary): summary is TemplateSummary => summary !== null)
+      return value.map(normalizeTemplateSummary)
     },
     async get(id: string) {
       const document = await request(`/templates/${encodeURIComponent(id)}`)
       return document ? normalizeRepositoryDocument(document) : null
     },
     async save(document: TemplateDocument) {
-      const result = serializeTemplateDocument(document)
+      const result = validateTemplateDocument(document)
       if (!result.valid || !result.document)
         throw new TemplateValidationError('Template validation failed.', result.issues)
       const saved = await request(`/templates/${encodeURIComponent(result.document.id)}`, {

@@ -35,6 +35,9 @@ it('summary tokens format page and document totals from shared table helpers', (
   assert.deepEqual(calculateTableSummary(totalRows), { totalQty: 6, totalAmount: 60 })
   assert.equal(formatTableSummaryCell('{#pageQty}/{#totalQty}/{#pageSum}/{#totalSum}', { pageRows, totalRows }), '3/6/30.00/60.00')
   assert.doesNotMatch(formatTableSummaryCell('{#totalCap}', { pageRows, totalRows }), /\{#/)
+  const nestedRows = [{ metrics: { count: '2', amount: '12.5' } }, { metrics: { count: 3, amount: 7.5 } }]
+  assert.deepEqual(calculateTableSummary(nestedRows, { quantityPath: 'metrics.count', amountPath: 'metrics.amount' }), { totalQty: 5, totalAmount: 20 })
+  assert.equal(formatTableSummaryCell('{#totalQty}/{#totalSum}', { totalRows: nestedRows, summaryFields: { quantityPath: 'metrics.count', amountPath: 'metrics.amount' } }), '5/20.00')
 })
 it('runtime table summaries use fragment rows for page totals and all rows for grand totals', () => {
   const sampleData = [
@@ -75,7 +78,7 @@ it('runtime table uses a single preview placeholder row and omits it when printi
 })
 it('runtime preview and printing render a five-column unconfigured table grid', () => {
   const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM })
-  const document = createTableDocument(custom.props, custom.editorHints)
+  const document = createTableDocument({ ...custom.props, columns: [] }, custom.editorHints)
   const element = required(required(document.pages[0]).elements[0])
   element.width = custom.width
   element.height = custom.height
@@ -95,7 +98,7 @@ it('runtime preview and printing render a five-column unconfigured table grid', 
 })
 it('runtime paginates structural rows for a columnless empty table', () => {
   const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM, rowCount: 4 })
-  const document = createTableDocument({ ...custom.props, rowHeight: 8, autoPaginate: true }, custom.editorHints)
+  const document = createTableDocument({ ...custom.props, columns: [], rowHeight: 8, autoPaginate: true }, custom.editorHints)
   required(required(document.pages[0]).elements[0]).height = 20
   const wrapper = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode: 'print' } })
   const pages = wrapper.findAll('.runtime-page')
@@ -125,5 +128,26 @@ it('runtime pagination keeps a merged row group in one table fragment', () => {
   assert.equal(required(pages[0]).findAll('tbody tr').length, 2)
   assert.equal(required(pages[0]).find('tbody td').attributes('rowspan'), '2')
   assert.deepEqual(required(pages[1]).findAll('tbody td').map(cell => cell.text()), ['Last', '3'])
+  wrapper.unmount()
+})
+it('pagination subtracts every visible footer row using its authored height', () => {
+  const document = createTableDocument({
+    columns: [{ key: 'name' }],
+    sampleData: [{ name: '1' }, { name: '2' }, { name: '3' }, { name: '4' }],
+    footerData: [{ name: 'Subtotal' }, { name: 'Total' }],
+    showHeader: true,
+    showFooter: true,
+    headerHeight: 5,
+    rowHeight: 8,
+    footerHeight: 4,
+    rowHeights: { body: {}, footer: { 0: 7, 1: 9 } },
+    autoPaginate: true,
+    tfootRepeat: true,
+  })
+  required(required(document.pages[0]).elements[0]).height = 40
+  const wrapper = mount(RuntimeDocument, { props: { document, runtimeData: {}, mode: 'print' } })
+  const pages = wrapper.findAll('.runtime-page')
+  assert.deepEqual(pages.map(page => page.findAll('tbody tr').length), [2, 2])
+  assert.deepEqual(pages.map(page => page.findAll('tfoot tr').length), [2, 2])
   wrapper.unmount()
 })

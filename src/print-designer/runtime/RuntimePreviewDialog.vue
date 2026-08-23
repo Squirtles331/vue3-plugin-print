@@ -26,6 +26,12 @@ const runtimeDataFieldCount = computed(() => Object.keys(runtimeData.value || {}
 const previewReady = computed(() => documentValid.value && !parseError.value)
 const previewDocument = computed(() => previewReady.value ? validatedDocument.value : null)
 const canPrint = computed(() => previewReady.value && !runtimeErrors.value.length)
+const usesBackgroundGraphics = computed(() => {
+  const document = validatedDocument.value
+  const visibleColor = (value: unknown): boolean => typeof value === 'string' && !['', 'transparent', '#fff', '#ffffff', 'white'].includes(value.trim().toLowerCase())
+  return visibleColor(document?.pageSettings.background)
+    || !!document?.pages.some(page => page.elements.some(element => visibleColor(element.style?.backgroundColor)))
+})
 const preflightTone = computed(() => {
   if (!documentValid.value || parseError.value || runtimeErrors.value.length) {
     return 'danger'
@@ -75,7 +81,7 @@ const preflightItems = computed(() => [
     key: 'print',
     label: '浏览器打印',
     tone: 'info',
-    description: '打印对话框建议选择 100% / 实际大小，并关闭页眉页脚。',
+    description: `打印对话框建议选择 100% / 实际大小，并关闭页眉页脚${usesBackgroundGraphics.value ? '；当前模板使用了背景色，请同时启用“背景图形”' : ''}。`,
   },
 ])
 const issueList = computed(() => [

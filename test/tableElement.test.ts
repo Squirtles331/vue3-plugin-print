@@ -90,7 +90,8 @@ it('table element keeps bindings and resolves formatted nested values', () => {
 })
 it('custom blank-table preset renders a five-column grid and switches to configured columns', () => {
   const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM })
-  const object = createTableObject({ props: custom.props, editorHints: custom.editorHints })
+  const legacyColumnlessProps = { ...custom.props, columns: [] }
+  const object = createTableObject({ props: legacyColumnlessProps, editorHints: custom.editorHints })
   const wrapper = mountTable(object)
   assert.equal(wrapper.find('.pd-table-element__empty').exists(), false)
   assert.equal(wrapper.find('.pd-table-element__table').exists(), true)
@@ -101,7 +102,7 @@ it('custom blank-table preset renders a five-column grid and switches to configu
   assert.equal(wrapper.findAll('tbody td').length, 50)
   wrapper.unmount()
 
-  const inserted = insertTableColumn(custom.props.columns, custom.props.sampleData, custom.props.footerData, 0)
+  const inserted = insertTableColumn(legacyColumnlessProps.columns, custom.props.sampleData, custom.props.footerData, 0)
   const configuredObject = createTableObject({
     props: { ...custom.props, columns: inserted.columns, sampleData: inserted.sampleData, footerData: inserted.footerData },
     editorHints: custom.editorHints,
@@ -112,9 +113,18 @@ it('custom blank-table preset renders a five-column grid and switches to configu
   assert.equal(configuredWrapper.findAll('tbody td').length, 10)
   configuredWrapper.unmount()
 })
+it('custom table renders the selected editable column and row dimensions', () => {
+  const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM, columnCount: 3, rowCount: 4 })
+  const object = createTableObject({ props: custom.props, editorHints: custom.editorHints })
+  const wrapper = mountTable(object)
+  assert.equal(wrapper.findAll('col').length, 3)
+  assert.equal(wrapper.findAll('tbody tr').length, 4)
+  assert.equal(wrapper.findAll('tbody td').length, 12)
+  wrapper.unmount()
+})
 it('selected virtual table cells cannot create data or resize columns', async () => {
   const custom = buildTableInsertOverrides({ mode: TABLE_INSERT_MODES.CUSTOM })
-  const object = createTableObject({ props: custom.props, editorHints: custom.editorHints })
+  const object = createTableObject({ props: { ...custom.props, columns: [] }, editorHints: custom.editorHints })
   const pinia = createPinia()
   setActivePinia(pinia)
   const documentStore = useEditorDocumentStore()

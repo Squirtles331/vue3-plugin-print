@@ -54,7 +54,7 @@ it('resolves bound elements and does not substitute sample rows for a missing bi
   assert.equal(title.runtime.value?.value, 'Ada')
   assert.equal(table.runtime.table?.dataStatus, 'missing')
   assert.deepEqual(table.runtime.table?.rows, [])
-  assert.match(issueAt(resolved.issues, 0).message, /Missing table data/)
+  assert.match(issueAt(resolved.issues, 0).message, /缺少表格数据/)
   assert.equal(issueAt(resolved.issues, 0).binding, 'items')
 })
 it('resolves a reactive template without mutating the source document', () => {
@@ -109,7 +109,7 @@ it('validates print runtime with the same blocking issues used by preview', () =
   const blockingIssue = preflight.issues.find(issue => issue.severity === 'error')
   assert.equal(preflight.valid, false)
   assert.ok(blockingIssue)
-  assert.match(blockingIssue.message, /supported declarative transform/)
+  assert.match(blockingIssue.message, /声明式/)
 })
 it('runtime data cannot replace authored table columns or presentation', () => {
   const document = createBlankTemplateDocument({
@@ -140,8 +140,8 @@ it('table footer repeat is deterministic across generated pages', () => {
   })
   const result = paginateRuntimeDocument(runtimeFixture(document))
   assert.equal(result.pages.length, 2)
-  assert.equal(paginatedElementAt(result, 0, 0).runtime.table?.footerRows.length, 1)
-  assert.equal(paginatedElementAt(result, 1, 0).runtime.table?.footerRows.length, 0)
+  assert.equal(paginatedElementAt(result, 0, 0).runtime.table?.footerRows.length, 0)
+  assert.equal(paginatedElementAt(result, 1, 0).runtime.table?.footerRows.length, 1)
 })
 it('strict preflight blocks incomplete bindings and supports an explicit opt-out', () => {
   const document = createBlankTemplateDocument({

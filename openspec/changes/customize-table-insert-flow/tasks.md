@@ -27,3 +27,10 @@
 - [x] 5.1 Add shared presentation helpers for five virtual columns and design-time structural rows without changing serialized table configuration.
 - [x] 5.2 Render columnless empty tables consistently in the designer, runtime preview, final print, and pagination while keeping virtual cells non-editable.
 - [x] 5.3 Add regression coverage for rendering, pagination, serialization, and configured-table compatibility; run full validation.
+
+## 6. Insert-Mode Dimension Rules
+
+- [x] 6.1 Specify that sample insertion uses a fixed preset while custom insertion requires row and column dimensions.
+- [x] 6.2 Update the dialog result contract and visibility rules for sample and custom insertion modes.
+- [x] 6.3 Build custom editable columns from the selected dimensions while retaining columnless-template compatibility.
+- [x] 6.4 Add dialog, builder, rendering, and serialization regressions and run full validation.

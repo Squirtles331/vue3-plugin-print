@@ -135,8 +135,8 @@ function openPropertiesPanel() {
           </template>
           打开
         </PdButton>
-        <PdButton class="header-bar__chip" native-type="button" title="导入模板 JSON" @click="emit('import-template')">
-          导入
+        <PdButton class="header-bar__chip" native-type="button" title="导入本设计器导出的模板文件" @click="emit('import-template')">
+          导入设计器模板文件
         </PdButton>
         <PdButton class="header-bar__chip" native-type="button" title="导出模板 JSON" @click="emit('export-template')">
           <template #icon>

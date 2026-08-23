@@ -48,7 +48,10 @@ export default defineConfig({
       },
       {
         text: '接口说明',
-        items: [{ text: '组件接口', link: '/api/component' }],
+        items: [
+          { text: '组件接口（高级）', link: '/api/component' },
+          { text: '模板格式（高级）', link: '/api/template-format' },
+        ],
       },
       {
         text: '使用示例',
@@ -62,6 +65,7 @@ export default defineConfig({
         text: '版本记录',
         items: [
           { text: '更新日志', link: '/releases/' },
+          { text: 'v1.0.0', link: '/releases/v1.0.0' },
           { text: '开发中', link: '/releases/unreleased' },
         ],
       },

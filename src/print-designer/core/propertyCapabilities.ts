@@ -96,6 +96,7 @@ export const ELEMENT_PROPERTY_CAPABILITIES: Readonly<Record<PrintElementType, El
       { source: 'props', key: 'rowHeight', type: 'number', min: 1, max: 200, runtimeEffect: 'table' },
       { source: 'props', key: 'footerHeight', type: 'number', min: 1, max: 200, runtimeEffect: 'table' },
       { source: 'props', key: 'rowHeights', type: 'table-row-heights', runtimeEffect: 'table' },
+      { source: 'props', key: 'summaryFields', type: 'table-summary-fields', runtimeEffect: 'table' },
       { source: 'editorHints', key: 'omitRows', type: 'boolean', editorOnly: true, runtimeEffect: 'editor-preview' },
       { source: 'editorHints', key: 'rowCount', type: 'number', min: 1, max: 500, editorOnly: true, runtimeEffect: 'editor-preview' },
       { source: 'props', key: 'transform', type: 'table-transform', runtimeEffect: 'runtime-data' },
@@ -164,19 +165,19 @@ function isValidColor(value: string): boolean {
 }
 function validateTableColumns(value: unknown): string {
   if (!Array.isArray(value)) {
-    return 'Table columns must be an array.'
+    return '表格列必须是数组。'
   }
   if (!value.length) {
     return ''
   }
   if (value.length > 100 || value.some(column => !isRecord(column) || typeof column.key !== 'string' || !column.key.trim())) {
-    return 'Each table column requires a key and at most 100 columns are allowed.'
+    return '每个表格列都必须包含 key，且最多允许 100 列。'
   }
   if (value.some(column => isRecord(column) && column.formatter != null && (!isRecord(column.formatter) || !Object.hasOwn(column.formatter, 'type') || !['number', 'currency', 'date'].includes(String(column.formatter.type))))) {
-    return 'Table column formatter must be number, currency, or date.'
+    return '表格列 formatter 只能是 number、currency 或 date。'
   }
   if (value.some(column => isRecord(column) && typeof column.valuePath === 'string' && column.valuePath && !isValidBindingPath(column.valuePath))) {
-    return 'Table column value paths must be safe dotted paths.'
+    return '表格列值路径必须是安全的点路径。'
   }
   return ''
 }
@@ -185,23 +186,38 @@ function validateTableTransform(value: unknown): string {
     return ''
   }
   if (!isRecord(value) || !['sort', 'filterEquals'].includes(String(value.type)) || typeof value.by !== 'string' || !value.by.trim()) {
-    return 'Table transform must be a supported declarative transform.'
+    return '表格转换必须使用受支持的声明式配置。'
   }
   return ''
 }
 function validateTableRowHeights(value: unknown): string {
   if (!isRecord(value)) {
-    return 'Table row heights must be an object.'
+    return '表格行高必须是对象。'
   }
   for (const section of ['body', 'footer']) {
     const heights = value[section]
     if (heights == null)
       continue
     if (!isRecord(heights)) {
-      return `Table ${section} row heights must be an object.`
+      return `表格 ${section} 行高必须是对象。`
     }
     if (Object.entries(heights).some(([index, height]) => !/^\d+$/.test(index) || !Number.isFinite(Number(height)) || Number(height) < 1 || Number(height) > 200)) {
-      return 'Table row heights must use non-negative row indexes and values between 1 and 200.'
+      return '表格行高必须使用非负行索引，数值范围为 1 到 200。'
+    }
+  }
+  return ''
+}
+function validateTableSummaryFields(value: unknown): string {
+  if (value == null) {
+    return ''
+  }
+  if (!isRecord(value)) {
+    return '表格摘要字段必须是对象。'
+  }
+  for (const key of ['quantityPath', 'amountPath']) {
+    const path = value[key]
+    if (path != null && (typeof path !== 'string' || path && !isValidBindingPath(path))) {
+      return '表格摘要字段必须使用安全的相对数据路径。'
     }
   }
   return ''
@@ -231,40 +247,43 @@ export function validateElementProperty(type: unknown, source: unknown, key: str
     return null
   }
   if (capability.type === 'number' && (!Number.isFinite(Number(value)) || capability.min !== undefined && Number(value) < capability.min || capability.max !== undefined && Number(value) > capability.max)) {
-    return `${key} must be between ${capability.min} and ${capability.max}.`
+    return `${key} 必须介于 ${capability.min} 和 ${capability.max} 之间。`
   }
   if (capability.type === 'boolean' && typeof value !== 'boolean') {
-    return `${key} must be boolean.`
+    return `${key} 必须是布尔值。`
   }
   if (capability.type === 'string' && typeof value !== 'string') {
-    return `${key} must be a string.`
+    return `${key} 必须是字符串。`
   }
   if (capability.type === 'string' && capability.maxLength && typeof value === 'string' && value.length > capability.maxLength) {
-    return `${key} exceeds ${capability.maxLength} characters.`
+    return `${key} 不能超过 ${capability.maxLength} 个字符。`
   }
   if (capability.type === 'enum' && capability.values && !capability.values.includes(value)) {
-    return `${key} must be one of: ${capability.values.map(String).join(', ')}.`
+    return `${key} 必须是以下值之一：${capability.values.map(String).join(', ')}。`
   }
   if (capability.type === 'binding-path' && (typeof value !== 'string' || !isValidBindingPath(value))) {
-    return `${key} must be a dot-path binding.`
+    return `${key} 必须是安全的点路径绑定。`
   }
   if (capability.type === 'color' && (typeof value !== 'string' || !isValidColor(value))) {
-    return `${key} must be a supported CSS colour.`
+    return `${key} 必须是受支持的 CSS 颜色。`
   }
   if (capability.type === 'image-source' && typeof value !== 'string') {
-    return `${key} must be an image URL or data URL.`
+    return `${key} 必须是图片 URL 或 data URL。`
   }
   if (capability.type === 'table-columns') {
     return validateTableColumns(value) || null
   }
   if (capability.type === 'collection' && !Array.isArray(value)) {
-    return `${key} must be an array.`
+    return `${key} 必须是数组。`
   }
   if (capability.type === 'table-transform') {
     return validateTableTransform(value) || null
   }
   if (capability.type === 'table-row-heights') {
     return validateTableRowHeights(value) || null
+  }
+  if (capability.type === 'table-summary-fields') {
+    return validateTableSummaryFields(value) || null
   }
   return null
 }

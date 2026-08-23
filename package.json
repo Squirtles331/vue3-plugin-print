@@ -1,6 +1,6 @@
 {
   "name": "@squirtles331/vue3-plugin-print",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "An embeddable Vue 3 visual print-template designer for browser-native printing.",
   "license": "MIT",

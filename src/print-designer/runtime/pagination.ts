@@ -2,11 +2,18 @@ import type { PaginatedRuntimeDocument, RuntimeTemplateDocument, RuntimeTemplate
 import { shouldRenderTableCell, tableCellRowSpan, tableRowHeight } from '../core/tableModel.js'
 import { isRecord } from '../types.js'
 
-function availableTableBodyHeight(element: RuntimeTemplateElement): number {
+function tableFooterHeight(element: RuntimeTemplateElement): number {
+  if (element.props?.showFooter === false) {
+    return 0
+  }
+  const footerRows = element.runtime?.table?.footerRows || []
+  return footerRows.reduce<number>((height, _row, index) => height + Math.max(1, Number(tableRowHeight(element.props, 'footer', index)) || 8), 0)
+}
+function availableTableBodyHeight(element: RuntimeTemplateElement, includeFooter: boolean): number {
   const props = element.props || {}
   const tableHeight = Math.max(1, Number(element.height) || 1)
   const header = props.showHeader === false ? 0 : Math.max(0, Number(props.headerHeight) || 0)
-  const footer = props.showFooter === false ? 0 : Math.max(0, Number(props.footerHeight) || 0)
+  const footer = includeFooter ? tableFooterHeight(element) : 0
   return Math.max(1, tableHeight - header - footer)
 }
 function rowHeight(element: RuntimeTemplateElement, index: number): number {
@@ -28,10 +35,16 @@ function tableRowFragments(element: RuntimeTemplateElement): unknown[][] {
   const rows = element.runtime?.table?.rows || []
   if (!rows.length)
     return [[]]
-  const availableHeight = availableTableBodyHeight(element)
+  const repeatFooter = element.props?.tfootRepeat !== false
+  const finalPageHeight = availableTableBodyHeight(element, true)
+  const intermediatePageHeight = availableTableBodyHeight(element, repeatFooter)
   const fragments: unknown[][] = []
   let start = 0
   while (start < rows.length) {
+    let remainingHeight = 0
+    for (let index = start; index < rows.length; index += 1)
+      remainingHeight += rowHeight(element, index)
+    const availableHeight = !repeatFooter && remainingHeight <= finalPageHeight ? finalPageHeight : intermediatePageHeight
     let end = start - 1
     let usedHeight = 0
     while (end + 1 < rows.length) {
@@ -83,7 +96,7 @@ function fragmentElement(element: RuntimeTemplateElement, fragmentIndex: number)
         rows,
         rowOffset,
         allRows: table.allRows || table.rows,
-        footerRows: fragmentIndex > 0 && element.props?.tfootRepeat === false ? [] : table.footerRows,
+        footerRows: element.props?.tfootRepeat === false && fragmentIndex !== fragments.length - 1 ? [] : table.footerRows,
       },
     },
   }

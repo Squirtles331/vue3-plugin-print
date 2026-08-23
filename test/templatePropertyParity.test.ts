@@ -18,7 +18,7 @@ it('property matrix covers the page and every supported element type', () => {
   assert.equal(required(getElementPropertyCapabilities('barcode').fields.find(field => field.key === 'margin')).default, 0)
   assert.equal(required(getElementPropertyCapabilities('table').fields.find(field => field.source === 'editorHints' && field.key === 'rowCount')).editorOnly, true)
 })
-it('normalizes v2 editor hints, mappings, and options without losing unknown safe props', () => {
+it('normalizes editor hints, mappings, and options without losing unknown safe props', () => {
   const source = {
     schemaVersion: 2,
     id: 'property-parity',
@@ -28,7 +28,7 @@ it('normalizes v2 editor hints, mappings, and options without losing unknown saf
     ] }],
   }
   const serialized = serializeTemplateDocument(source)
-  const page = required(required(serialized.document, 'Expected serialized document.').pages[0], 'Expected serialized page.')
+  const page = required(required(serialized.document, `Expected serialized document: ${JSON.stringify(serialized.issues)}`).pages[0], 'Expected serialized page.')
   const table = required(page.elements[0], 'Expected table element.')
   const labels = required(page.elements[1], 'Expected labels element.')
   const columns = normalizeTableColumns(table.props.columns)
@@ -47,7 +47,7 @@ it('safe property semantics are deterministic and reject unsupported formatter v
   assert.equal(formatTableValue('2026-08-09', { type: 'date' }), '2026-08-09')
   assert.deepEqual(resolveRelativeRecordPath({ product: { name: 'Tea' } }, 'product.name'), { found: true, value: 'Tea', path: 'product.name' })
   assert.match(required(validateElementProperty('table', 'props', 'columns', [{ key: 'amount', formatter: { type: 'javascript' } }])), /formatter/)
-  assert.match(required(validateElementProperty('table', 'props', 'columns', [{ key: 'amount', valuePath: 'items[bad]' }])), /safe dotted/)
+  assert.match(required(validateElementProperty('table', 'props', 'columns', [{ key: 'amount', valuePath: 'items[bad]' }])), /安全/)
 })
 it('runtime data never overrides a template\'s static geometry or style', () => {
   const document = createBlankTemplateDocument({
@@ -62,7 +62,8 @@ it('normalization keeps a circle circular and stores opacity in print style', ()
   const source = createBlankTemplateDocument({
     pages: [{ id: 'page-1', elements: [{ id: 'circle', type: 'circle', width: 30, height: 12, props: {}, style: { opacity: 0.4 } }] }],
   })
-  const circle = required(required(serializeTemplateDocument(source).document, 'Expected serialized circle document.').pages[0]?.elements[0], 'Expected circle element.')
+  const circleResult = serializeTemplateDocument(source)
+  const circle = required(required(circleResult.document, `Expected serialized circle document: ${JSON.stringify(circleResult.issues)}`).pages[0]?.elements[0], 'Expected circle element.')
   assert.equal(circle.width, circle.height)
   assert.equal(circle.style.opacity, 0.4)
 })

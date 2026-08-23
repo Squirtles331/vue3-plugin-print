@@ -1,58 +1,66 @@
-# 组件接口
+# 组件 API（高级）
 
-## 组件 `PrintTemplateStudio`
+普通接入只需 `PrintTemplateStudio`、`runtimeData` 和可选仓储。此页包含受控同步与底层实例能力。
 
-### Props
+## Props
 
 | 名称 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `template` | `TemplateDocument \| null` | `null` | 初始 `TemplateDocument v2` 文档。 |
-| `runtimeData` | `Record<string, unknown>` | `{}` | 预览和打印数据。 |
-| `repository` | `TemplateRepository \| null` | `null` | 外部模板仓储。 |
-| `storageKey` | `string` | `default` | 本地仓储命名空间。 |
-| `height` | `string \| number` | `720` | 编辑器高度。 |
-| `printPolicy` | `object` | `{ allowIncomplete: false }` | 严格预检策略；仅在允许不完整输出时传入 `{ allowIncomplete: true }`。 |
+| `runtimeData` | `Record<string, unknown>` | 未传 | 单向业务数据；未传时启用本机测试数据草稿。 |
+| `repository` | `TemplateRepository \| null` | `null` | 模板仓储；未传时使用内置本机仓储。 |
+| `storageNamespace` | `string` | `default` | 模板库、元素预设和测试数据草稿的共同命名空间。 |
+| `height` | `string \| number` | `720` | 设计器高度。数字按像素处理。 |
+| `printPolicy` | `{ allowIncomplete?: boolean }` | `{}` | 是否放宽缺数据、空值和安全区问题。 |
+| `template` | `TemplateDocument \| null` | `null` | 高级完全受控模板输入。仓储场景通常不应传入。 |
 
-### Emits
+`repository` 与 `storageNamespace` 在本次挂载期间固定。需要切换时更改 Vue `key` 重新挂载。
 
-| 事件 | 负载 |
+## 双向绑定
+
+`v-model:runtime-data` 允许设计器修改宿主运行数据，只应在业务明确授权时使用。
+
+`v-model:template` 是高级完全受控模式，用于宿主自行持久化每次模板变更的场景。不要与“打开仓储中的模板再点击保存”的默认流程混用，否则容易形成两个并行的模板真源。
+
+## Events
+
+| 事件 | 载荷 |
 | --- | --- |
-| `update:template` | 模板文档。 |
-| `update:runtimeData` | 运行时数据。 |
-| `template-change` | 模板文档。 |
-| `error` | `{ scope, error, message }`。 |
-| `ready` | 编辑器实例。 |
+| `ready` | 内部编辑器实例。 |
+| `template-change` | 当前有效模板。 |
+| `update:template` | 高级受控模板同步。 |
+| `update:runtimeData` | 设计器修改后的运行数据。 |
+| `error` | `PrintTemplateStudioErrorPayload`。 |
 
-### Expose
+错误载荷：
+
+```ts
+interface PrintTemplateStudioErrorPayload {
+  code:
+    | 'TEMPLATE_INVALID'
+    | 'IMPORT_INVALID'
+    | 'REPOSITORY_FAILED'
+    | 'RUNTIME_DATA_INVALID'
+    | 'PRINT_PREFLIGHT_FAILED'
+    | 'PRINT_RESOURCE_FAILED'
+  scope: string
+  message: string
+  issues?: TemplateIssue[]
+  cause?: unknown
+}
+```
+
+## Exposed methods
 
 | 方法 | 说明 |
 | --- | --- |
-| `loadTemplateDocument(document)` | 加载模板。 |
-| `replaceTemplateDocument(document)` | 异步替换并校验模板。 |
-| `getTemplateDocument()` | 获取当前模板。 |
-| `getPublishReadyTemplatePayload()` | 获取发布载荷。 |
-| `setRuntimeData(data)` | 设置运行时数据。 |
-| `print(data?)` | 执行打印。 |
-| `whenReady()` | 返回编辑器挂载完成后的 Promise；宿主需要在挂载前调用实例方法时使用。 |
+| `whenReady()` | 等待内部编辑器挂载完成。 |
+| `loadTemplate(document, { force? })` | 校验并加载完整模板；有未保存修改时默认确认。 |
+| `getTemplate()` | 返回 `{ valid, document, issues }`。 |
+| `setRuntimeData(data)` | 持续更新当前预览数据。 |
+| `print(data?)` | 预检并打印；参数仅用于本次打印。 |
 
-## 仓储接口
+## 根包导出
 
-`createLocalTemplateRepository()` 适合默认场景，`createRestTemplateRepository()` 适合接入后端服务。
+根包提供主组件、默认插件、仓储工厂、运行数据草稿仓储、公开类型，以及 `createBlankTemplateDocument()`、`validateTemplateDocument()`。
 
-`TemplateDocument`、`TemplateRepository`、`PrintPolicy` 和 `PrintTemplateStudioInstance` 均可从包根路径导入。模板的 `schemaVersion` 必须为 `2`；仓储读取、导入或组件传入旧版本时会返回校验错误，不会静默转换。
-
-```js
-import { createRestTemplateRepository } from "@squirtles331/vue3-plugin-print";
-
-const repository = createRestTemplateRepository({
-  baseUrl: "https://api.example.com/print",
-  getHeaders: () => ({ Authorization: `Bearer ${token}` }),
-});
-```
-
-后端建议暴露以下接口：
-
-- `GET /templates`
-- `GET /templates/:id`
-- `PUT /templates/:id`
-- `DELETE /templates/:id`
+序列化细节、发布载荷辅助函数和模板格式常量不是公开 API。模板 JSON 约束见[模板格式](/api/template-format)。

@@ -1,3 +1,6 @@
+import type { ElementProperties } from '../types.js'
+import { resolveDataPath } from '../runtime/dataResolver.js'
+
 type TableSummaryRow = Record<string, unknown>
 interface TableSummary {
   totalQty: number
@@ -6,6 +9,7 @@ interface TableSummary {
 interface TableSummaryOptions {
   pageRows?: readonly TableSummaryRow[]
   totalRows?: readonly TableSummaryRow[]
+  summaryFields?: ElementProperties['summaryFields']
 }
 
 function isRecord(value: unknown): value is TableSummaryRow {
@@ -15,10 +19,12 @@ function numberValue(value: unknown): number {
   const numeric = Number(value)
   return Number.isFinite(numeric) ? numeric : 0
 }
-export function calculateTableSummary(rows: readonly TableSummaryRow[] = []): TableSummary {
+export function calculateTableSummary(rows: readonly TableSummaryRow[] = [], summaryFields: ElementProperties['summaryFields'] = {}): TableSummary {
+  const quantityPath = summaryFields?.quantityPath?.trim() || 'qty'
+  const amountPath = summaryFields?.amountPath?.trim() || 'total'
   return rows.reduce<TableSummary>((summary, row) => ({
-    totalQty: summary.totalQty + numberValue(row?.qty),
-    totalAmount: summary.totalAmount + numberValue(row?.total),
+    totalQty: summary.totalQty + numberValue(resolveDataPath(row, quantityPath).value),
+    totalAmount: summary.totalAmount + numberValue(resolveDataPath(row, amountPath).value),
   }), { totalQty: 0, totalAmount: 0 })
 }
 export function digitUppercase(value: unknown): string {
@@ -62,13 +68,13 @@ function authoredCellValue(value: unknown): string {
   }
   return value == null ? '' : String(value)
 }
-export function formatTableSummaryCell(value: unknown, { pageRows = [], totalRows = pageRows }: TableSummaryOptions = {}): string {
+export function formatTableSummaryCell(value: unknown, { pageRows = [], totalRows = pageRows, summaryFields = {} }: TableSummaryOptions = {}): string {
   const source = authoredCellValue(value)
   if (!source.includes('{#')) {
     return source
   }
-  const page = calculateTableSummary(pageRows)
-  const total = calculateTableSummary(totalRows)
+  const page = calculateTableSummary(pageRows, summaryFields)
+  const total = calculateTableSummary(totalRows, summaryFields)
   return source
     .replaceAll('{#pageQty}', String(page.totalQty))
     .replaceAll('{#totalQty}', String(total.totalQty))

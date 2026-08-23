@@ -66,17 +66,24 @@ Why this over filling `sampleData` with empty objects:
 
 ### 4. Keep persisted column count derived from `columns`
 
-The persisted table structure will continue to express business columns through `props.columns`. No extra `cols` prop will be added for tables. When `props.columns` has no valid entries, renderers will use five equal-width virtual columns without serializing them.
+The persisted table structure will continue to express business columns through `props.columns`. No extra `cols` prop will be added for tables. New custom tables will generate the requested number of editable blank columns with stable `fieldN` keys. When an existing or imported template has no valid columns, renderers will continue to use five equal-width virtual columns without serializing them.
 
 Why:
 
 - table columns already have a mature structure with keys, titles, widths, and alignment
 - adding a second source of truth for column count would increase synchronization cost
-- render-only virtual columns preserve an immediately visible empty grid without polluting business mappings
+- generated blank columns make the requested custom structure immediately editable
+- render-only virtual columns preserve compatibility for older columnless templates without polluting business mappings
 
 Virtual cells will not support cell editing or column resizing. Row resizing remains available because it updates structural row metadata rather than a business column.
 
-### 5. Remove fake-data fallback from canvas rendering
+### 5. Keep sample dimensions fixed and require custom dimensions
+
+The sample-data mode will not expose row or column inputs. It will always create the maintained five-column, 26-row line-item preset so the demonstration remains internally consistent with its summaries. The custom mode will expose both inputs, defaulting to five columns and ten rows, and will normalize both values to positive integers before insertion.
+
+The confirmation result will be a discriminated union: sample confirmation carries only its mode, while custom confirmation carries its selected row and column counts. This prevents irrelevant sample dimensions from leaking into the insertion builder.
+
+### 6. Remove fake-data fallback from canvas rendering
 
 The canvas and runtime renderers will stop rendering hard-coded fake product rows when no data exists. Instead, rendering priority will be:
 
@@ -112,6 +119,4 @@ Rollback strategy:
 
 ## Open Questions
 
-- Should the dialog default to `custom empty table` or remember the user’s last choice?
-- Should custom empty tables default to `showFooter = false` and `designOmitRows = false`, or should those values remain configurable from the dialog itself?
-- Does the team want row and column titles to be localized or generated with stable technical keys only?
+None.

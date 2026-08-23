@@ -48,6 +48,10 @@ export interface ElementProperties extends UnknownRecord {
   showFooter?: boolean
   showHeader?: boolean
   src?: string
+  summaryFields?: {
+    quantityPath?: string
+    amountPath?: string
+  }
   tertiaryPath?: string
   textFontSize?: number
   textMargin?: number
@@ -267,17 +271,18 @@ export interface TemplateResult {
   document: TemplateDocument | null
   issues: TemplateIssue[]
 }
+export interface TemplateSummary {
+  id: string
+  name: string
+  updatedAt: string
+}
 export interface TemplateLoadResult {
   document: TemplateDocument | null
   issues: TemplateIssue[]
 }
 export interface TemplateRepository {
   create?: (overrides?: Partial<TemplateDocument>) => Promise<TemplateDocument>
-  list: () => Promise<Array<{
-    id: string
-    name: string
-    updatedAt: string
-  }>>
+  list: () => Promise<TemplateSummary[]>
   get: (id: string) => Promise<TemplateDocument | null>
   save: (document: TemplateDocument) => Promise<TemplateDocument>
   delete: (id: string) => Promise<boolean>
@@ -324,29 +329,30 @@ export interface StarterTemplateCatalogItem {
 export interface PrintPolicy {
   allowIncomplete?: boolean
 }
+export type PrintTemplateStudioErrorCode
+  = | 'TEMPLATE_INVALID'
+    | 'IMPORT_INVALID'
+    | 'REPOSITORY_FAILED'
+    | 'RUNTIME_DATA_INVALID'
+    | 'PRINT_PREFLIGHT_FAILED'
+    | 'PRINT_RESOURCE_FAILED'
 export interface PrintTemplateStudioErrorPayload {
+  code: PrintTemplateStudioErrorCode
   scope: string
-  error?: unknown
   message: string
   issues?: TemplateIssue[]
+  cause?: unknown
 }
 export interface PrintTemplateStudioEditorInstance {
-  loadTemplateDocument: (document: TemplateDocument) => TemplateLoadResult
-  replaceTemplateDocument: (document: TemplateDocument) => Promise<TemplateLoadResult | null>
-  getTemplateDocument: () => TemplateResult
-  getPublishReadyTemplatePayload: () => TemplateResult & {
-    payload?: TemplateDocument | null
-  }
-  print: () => Promise<void>
+  loadTemplate: (document: TemplateDocument, options?: { force?: boolean }) => Promise<TemplateLoadResult | null>
+  getTemplate: () => TemplateResult
+  setRuntimeData: (data: UnknownRecord) => void
+  print: (data?: UnknownRecord) => Promise<void>
 }
 export interface PrintTemplateStudioInstance {
   whenReady: () => Promise<PrintTemplateStudioEditorInstance>
-  loadTemplateDocument: (document: TemplateDocument) => TemplateLoadResult | undefined
-  replaceTemplateDocument: (document: TemplateDocument) => Promise<TemplateLoadResult | null | undefined>
-  getTemplateDocument: () => TemplateResult | undefined
-  getPublishReadyTemplatePayload: () => (TemplateResult & {
-    payload?: TemplateDocument | null
-  }) | undefined
+  loadTemplate: (document: TemplateDocument, options?: { force?: boolean }) => Promise<TemplateLoadResult | null>
+  getTemplate: () => TemplateResult
   setRuntimeData: (data: UnknownRecord) => void
   print: (data?: UnknownRecord) => Promise<void>
 }
@@ -354,7 +360,7 @@ export interface PrintTemplateStudioProps {
   template?: TemplateDocument | null
   runtimeData?: UnknownRecord
   repository?: TemplateRepository | null
-  storageKey?: string
+  storageNamespace?: string
   height?: string | number
   printPolicy?: PrintPolicy
 }

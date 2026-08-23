@@ -149,7 +149,7 @@ export function createOrderIds(currentIds: readonly string[], objectsById: Objec
   return unlockedOrder(currentIds, objectsById, selectedIds, action)
 }
 export function createPatchTransactionCommand(documentStore: PatchStore, label: string, patches: readonly ObjectPatchEntry[], { previousPatches = null }: { previousPatches?: readonly ObjectPatchEntry[] | null } = {}) {
-  const effective = patches.filter(({ id, patch }) => documentStore.objectsById[id] && Object.keys(patch || {}).length)
+  let effective = patches.filter(({ id, patch }) => documentStore.objectsById[id] && Object.keys(patch || {}).length)
   const previous = Array.isArray(previousPatches)
     ? cloneDeep(previousPatches)
     : effective.map(({ id, patch }) => {
@@ -169,6 +169,9 @@ export function createPatchTransactionCommand(documentStore: PatchStore, label: 
     },
     undo() {
       documentStore.applyObjectPatches(previous)
+    },
+    setPatches(nextPatches: readonly ObjectPatchEntry[]) {
+      effective = cloneDeep(nextPatches.filter(({ id, patch }) => documentStore.objectsById[id] && Object.keys(patch || {}).length))
     },
   }
 }

@@ -78,7 +78,7 @@ function collectCompletenessIssues(document: TemplateDocument, runtimeDocument: 
           code: 'outside-printable-area',
           path,
           elementId: element.id,
-          message: `Element extends outside the configured printable area on page ${pageIndex + 1}.`,
+          message: `第 ${pageIndex + 1} 页的元素超出可打印安全区。`,
           policy,
         }))
       }
@@ -89,7 +89,7 @@ function collectCompletenessIssues(document: TemplateDocument, runtimeDocument: 
           path: `${path}.variable`,
           elementId: element.id,
           ...(element.variable ? { binding: element.variable } : {}),
-          message: `Printable ${element.type === 'barcode' ? 'barcode' : 'QR code'} requires a value.`,
+          message: `${element.type === 'barcode' ? '条形码' : '二维码'}缺少可打印内容。`,
           policy,
         }))
       }
@@ -99,7 +99,7 @@ function collectCompletenessIssues(document: TemplateDocument, runtimeDocument: 
           path: `${path}.variable`,
           elementId: element.id,
           ...(element.variable ? { binding: element.variable } : {}),
-          message: 'Printable image requires an image URL or data URL.',
+          message: '图片缺少可打印的 URL 或 data URL。',
           policy,
         }))
       }
@@ -115,7 +115,7 @@ function collectPaginationWarnings(runtimeDocument: RuntimeTemplateDocument | nu
       issues.push({
         code: 'multiple-paginated-tables',
         path: `pages[${pageIndex}].elements`,
-        message: 'Multiple auto-paginated tables share this page; shorter tables are omitted on later fragments.',
+        message: '同一设计页不能包含多个自动分页表格。',
         severity: 'warning',
       })
     }

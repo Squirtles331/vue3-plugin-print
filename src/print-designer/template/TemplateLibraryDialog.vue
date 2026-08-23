@@ -1,17 +1,12 @@
 <script setup lang="ts">
+import type { TemplateSummary } from '../types.js'
 import { PdMessageBox } from '../ui/feedback.js'
 import { Search } from '../ui/icons.js'
 import PdButton from '../ui/primitives/PdButton.vue'
 import PdDialog from '../ui/primitives/PdDialog.vue'
 import PdInput from '../ui/primitives/PdInput.vue'
 
-interface TemplateSummary {
-  id: string
-  name: string
-  updatedAt: string
-}
-
-const props = withDefaults(defineProps<{ visible?: boolean, templates?: TemplateSummary[], loading?: boolean }>(), { visible: false, templates: () => [], loading: false })
+const props = withDefaults(defineProps<{ visible?: boolean, templates?: TemplateSummary[], loading?: boolean, canClear?: boolean }>(), { visible: false, templates: () => [], loading: false, canClear: false })
 const emit = defineEmits<{ 'update:visible': [visible: boolean], 'refresh': [], 'select': [id: string], 'remove': [id: string], 'clear': [] }>()
 const visible = computed(() => props.visible ?? false)
 const templates = computed(() => props.templates ?? [])
@@ -35,10 +30,10 @@ const summaryText = computed(() => {
   }
   return `共 ${props.templates.length} 个模板`
 })
-const emptyText = computed(() => props.templates.length ? '没有匹配的模板，清空搜索后可查看全部。' : '本地模板库还是空的，先新建或导入一个模板。')
+const emptyText = computed(() => props.templates.length ? '没有匹配的模板，清空搜索后可查看全部。' : '模板库还是空的，请先新建或导入模板并点击保存。')
 async function confirmRemove(template: TemplateSummary): Promise<void> {
   try {
-    await PdMessageBox.confirm(`Delete “${template.name}” from this browser? This cannot be undone.`, 'Delete saved template', { type: 'warning' })
+    await PdMessageBox.confirm(`删除模板“${template.name}”后不可恢复，是否继续？`, '删除模板', { type: 'warning' })
   }
   catch {
     return
@@ -47,7 +42,7 @@ async function confirmRemove(template: TemplateSummary): Promise<void> {
 }
 async function confirmClear(): Promise<void> {
   try {
-    await PdMessageBox.confirm('Remove every saved template from this browser? This cannot be undone.', 'Clear local template library', { type: 'warning' })
+    await PdMessageBox.confirm('清空模板库后不可恢复，是否继续？', '清空模板库', { type: 'warning' })
   }
   catch {
     return
@@ -56,7 +51,7 @@ async function confirmClear(): Promise<void> {
 }
 function formatUpdatedAt(value: string): string {
   if (!value) {
-    return '未保存到本地'
+    return '暂无保存时间'
   }
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) {
@@ -77,8 +72,8 @@ function formatUpdatedAt(value: string): string {
           placeholder="搜索模板名称"
         />
         <div class="template-library__actions">
-          <PdButton type="danger" plain :disabled="loading || !templates.length" @click="confirmClear">
-            清空本地库
+          <PdButton v-if="canClear" type="danger" plain :disabled="loading || !templates.length" @click="confirmClear">
+            清空模板库
           </PdButton>
           <PdButton :loading="loading" @click="emit('refresh')">
             刷新

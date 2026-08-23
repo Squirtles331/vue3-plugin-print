@@ -23,7 +23,7 @@ import PdSelect from '../../ui/primitives/PdSelect.vue'
 import PdSwitch from '../../ui/primitives/PdSwitch.vue'
 import { createRemoveObjectsCommand, createUpdateObjectPropsCommand } from '../commands/documentCommands.js'
 import { executeEditorCommand } from '../commands/executeCommand.js'
-import { createOrderIds, createOrderTransactionCommand, createPatchTransactionCommand } from '../commands/layoutCommands.js'
+import { createOrderIds, createOrderTransactionCommand, createPatchTransactionCommand, createReorderObjectCommand } from '../commands/layoutCommands.js'
 import TableCodeEditorDialog from '../components/TableCodeEditorDialog.vue'
 import { MM_TO_CSS_PX } from '../measurement.js'
 import { useEditorDocumentStore } from '../stores/documentStore'
@@ -117,6 +117,18 @@ const isMultipleSelection = computed(() => selectedIds.value.length > 1)
 const multipleSelectedObjects = computed(() => selectedIds.value
   .map(id => objectsById.value[id])
   .filter((object): object is TemplateElement => object !== undefined))
+const multipleLockedCount = computed(() => multipleSelectedObjects.value.filter(object => object.locked).length)
+const multipleMixedLabels = computed(() => {
+  const fields: Array<{ label: string, values: unknown[] }> = [
+    { label: '位置', values: multipleSelectedObjects.value.map(object => `${object.x}:${object.y}`) },
+    { label: '尺寸', values: multipleSelectedObjects.value.map(object => `${object.width}:${object.height}`) },
+    { label: '显示', values: multipleSelectedObjects.value.map(object => object.visible) },
+    { label: '打印', values: multipleSelectedObjects.value.map(object => object.printable) },
+    { label: '锁定', values: multipleSelectedObjects.value.map(object => object.locked) },
+    { label: '样式', values: multipleSelectedObjects.value.map(object => JSON.stringify({ opacity: object.style?.opacity, backgroundColor: object.style?.backgroundColor, borderColor: object.style?.borderColor, borderWidth: object.style?.borderWidth })) },
+  ]
+  return fields.filter(({ values }) => values.some(value => value !== values[0])).map(field => field.label)
+})
 const isTableObject = computed(() => selectedObject.value?.type === 'table')
 const selectedTableCells = computed(() => {
   const selection = tableSelection.value
@@ -143,6 +155,7 @@ function multipleStyleValue(key: string, fallback: string | number): string | nu
   return values.length > 0 && values.every(item => item === value) && (typeof value === 'string' || typeof value === 'number') ? value : fallback
 }
 function setMultipleRootValue(key: MultipleRootKey, value: unknown): void {
+  const skipped = key === 'locked' ? 0 : multipleLockedCount.value
   const patches = multipleSelectedObjects.value
     .filter(object => !object.locked || key === 'locked')
     .map((object) => {
@@ -157,6 +170,9 @@ function setMultipleRootValue(key: MultipleRootKey, value: unknown): void {
   const command = createPatchTransactionCommand(documentStore, `Update ${key} for selection`, patches)
   if (command) {
     executeEditorCommand(historyStore, command)
+  }
+  if (skipped) {
+    PdMessage.warning(`已跳过 ${skipped} 个锁定元素。`)
   }
 }
 function setMultipleStyleValue(key: string, value: unknown): void {
@@ -173,6 +189,9 @@ function setMultipleStyleValue(key: string, value: unknown): void {
   if (command) {
     executeEditorCommand(historyStore, command)
   }
+  if (multipleLockedCount.value) {
+    PdMessage.warning(`已跳过 ${multipleLockedCount.value} 个锁定元素。`)
+  }
 }
 function reorderMultipleSelection(action: 'back' | 'front'): void {
   const pageId = multipleSelectedObjects.value[0]?.pageId
@@ -183,6 +202,9 @@ function reorderMultipleSelection(action: 'back' | 'front'): void {
   const command = createOrderTransactionCommand(documentStore, pageId, nextIds, action === 'front' ? 'Bring selection to front' : 'Send selection to back')
   if (command) {
     executeEditorCommand(historyStore, command)
+  }
+  if (multipleLockedCount.value) {
+    PdMessage.warning(`已跳过 ${multipleLockedCount.value} 个锁定元素。`)
   }
 }
 const selectedDefinition = computed(() => {
@@ -994,6 +1016,14 @@ function tableStringStyleValue(key: string, fallback = ''): string {
 function setTablePropValue(key: string, value: unknown): void {
   setFieldValue({ source: 'props', key }, value)
 }
+function tableSummaryFieldValue(key: 'amountPath' | 'quantityPath', fallback: string): string {
+  const fields = selectedObject.value?.props?.summaryFields
+  return isRecord(fields) && typeof fields[key] === 'string' ? fields[key] : fallback
+}
+function setTableSummaryFieldValue(key: 'amountPath' | 'quantityPath', value: unknown): void {
+  const current = isRecord(selectedObject.value?.props?.summaryFields) ? selectedObject.value?.props?.summaryFields : {}
+  setTablePropValue('summaryFields', { ...current, [key]: String(value || '').trim() })
+}
 function setTableEditorHintValue(key: EditorHintKey, value: unknown): void {
   setFieldValue({ source: 'editorHints', key }, value)
 }
@@ -1107,9 +1137,12 @@ function reorderSelectedObject(action: LayerAction): void {
   if (!selectedObject.value) {
     return
   }
-  if (!documentStore.reorderObject(selectedObject.value.id, action)) {
+  const command = createReorderObjectCommand(documentStore, selectedObject.value.id, action)
+  if (!command) {
     PdMessage.warning('当前元素已锁定，无法调整层级。')
+    return
   }
+  executeEditorCommand(historyStore, command)
 }
 async function copySelectedObjectId() {
   if (!selectedObject.value?.id) {
@@ -1879,7 +1912,7 @@ async function runFieldAction(value: string | number): Promise<void> {
     case 'sendBackward':
     case 'bringToFront':
     case 'sendToBack':
-      documentStore.reorderObject(objectId, action)
+      reorderSelectedObject(action)
       break
     case 'deleteElement':
       if (executeDeleteSelectedObjects([objectId])) {
@@ -1923,7 +1956,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="element-properties-panel" :class="{ 'element-properties-panel--table': isTableObject }">
+  <div class="element-properties-panel" :class="{ 'element-properties-panel--table': isTableObject }" @focusout="endPropertyEditSession">
     <section v-if="isMultipleSelection" class="element-properties-panel__multi">
       <header class="element-properties-panel__summary">
         <div class="element-properties-panel__summary-head">
@@ -1932,6 +1965,12 @@ onBeforeUnmount(() => {
         </div>
         <p class="element-properties-panel__summary-hint">
           仅显示所有已选元素共享的基础属性；数据绑定和元素专属配置请单独编辑。
+        </p>
+        <p v-if="multipleLockedCount" class="element-properties-panel__summary-hint">
+          其中 {{ multipleLockedCount }} 个元素已锁定；批量操作会跳过它们，解除锁定操作除外。
+        </p>
+        <p v-if="multipleMixedLabels.length" class="element-properties-panel__summary-hint">
+          混合值：{{ multipleMixedLabels.join('、') }}。修改后将为可编辑元素统一赋值。
         </p>
       </header>
       <section class="element-properties-panel__section">
@@ -2295,6 +2334,22 @@ onBeforeUnmount(() => {
                   :model-value="tableStringPropValue('footerDataVariable')"
                   placeholder="@footerDataVariable"
                   @input="setTablePropValue('footerDataVariable', $event)"
+                />
+              </label>
+              <label class="element-properties-panel__field">
+                <span>数量汇总字段</span>
+                <PdInput
+                  :model-value="tableSummaryFieldValue('quantityPath', 'qty')"
+                  placeholder="qty 或 detail.qty"
+                  @input="setTableSummaryFieldValue('quantityPath', $event)"
+                />
+              </label>
+              <label class="element-properties-panel__field">
+                <span>金额汇总字段</span>
+                <PdInput
+                  :model-value="tableSummaryFieldValue('amountPath', 'total')"
+                  placeholder="total 或 detail.amount"
+                  @input="setTableSummaryFieldValue('amountPath', $event)"
                 />
               </label>
               <p class="element-properties-panel__field-help">

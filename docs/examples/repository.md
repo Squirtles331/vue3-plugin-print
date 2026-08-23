@@ -1,62 +1,69 @@
-# 模板仓储示例
+# 模板仓储
 
-默认情况下，设计器会把模板和元素预设保存到浏览器本地存储。生产环境中通常会替换为业务系统自己的 REST 仓储。
+## 内置仓储
 
-## 本地仓储
+不传 `repository` 时使用本机模板库：
 
 ```vue
-<template>
-  <PrintTemplateStudio storage-key="warehouse-label" />
-</template>
+<PrintTemplateStudio storage-namespace="warehouse-label" />
 ```
 
-`storage-key` 会影响本地存储命名空间。同一个页面如果挂载多个设计器，必须使用不同的值。
+相同 `storageNamespace` 会主动共享模板库、元素预设和测试数据草稿。模板仍需点击“保存”才会进入模板库。
 
-## REST 仓储
+## 自定义仓储契约
 
-```js
-import { createRestTemplateRepository } from "@squirtles331/vue3-plugin-print";
+```ts
+interface TemplateSummary {
+  id: string
+  name: string
+  updatedAt: string
+}
 
-export function createTemplateRepository(token) {
-  return createRestTemplateRepository({
-    baseUrl: "https://api.example.com/print",
-    getHeaders: () => ({
-      Authorization: `Bearer ${token}`,
-    }),
-  });
+interface TemplateRepository {
+  list(): Promise<TemplateSummary[]>
+  get(id: string): Promise<TemplateDocument | null>
+  save(document: TemplateDocument): Promise<TemplateDocument>
+  delete(id: string): Promise<boolean>
+  create?(overrides?: Partial<TemplateDocument>): Promise<TemplateDocument>
+  clear?(): Promise<void>
 }
 ```
 
-```vue
-<script setup>
-import { computed } from "vue";
-import { createTemplateRepository } from "./templateRepository";
+列表只返回公开摘要；`get` 和 `save` 必须使用完整且有效的模板。界面统一显示“模板库”“保存成功”“删除模板”等中性文案，不假设仓储位于浏览器或服务器。
 
-const props = defineProps({
-  token: { type: String, required: true },
-});
+## REST 仓储
 
-const repository = computed(() => createTemplateRepository(props.token));
-</script>
+```ts
+import { createRestTemplateRepository } from '@squirtles331/vue3-plugin-print'
 
-<template>
-  <PrintTemplateStudio :repository="repository" storage-key="remote-label" />
-</template>
+const repository = createRestTemplateRepository({
+  baseUrl: '/api/print',
+  getHeaders: () => ({ Authorization: `Bearer ${authStore.token}` }),
+})
 ```
 
-## 数据边界
+`getHeaders()` 在每次请求前调用，因此令牌刷新不需要重建仓储。
 
-模板定义布局、样式、分页和字段路径。运行时 JSON 只提供值，不应该覆盖模板里的视觉规则。
+### `GET /templates`
 
-```js
-const runtimeData = {
-  customer: { name: "杭州示例科技有限公司" },
-  order: { number: "SO-20260810" },
-  items: [
-    { sku: "A-100", name: "标签纸", quantity: 2 },
-    { sku: "B-200", name: "碳带", quantity: 1 },
-  ],
-};
+响应：
+
+```json
+[
+  { "id": "invoice", "name": "发票", "updatedAt": "2026-08-23T10:00:00.000Z" }
+]
 ```
 
-字段路径可以写成 `customer.name`、`order.number`、`items[0].sku`。
+### `GET /templates/:id`
+
+响应为完整 `TemplateDocument`；不存在时可由业务服务按自身约定返回相应 HTTP 状态。
+
+### `PUT /templates/:id`
+
+请求体和成功响应都必须是完整 `TemplateDocument`。`409` 或 `412` 会作为更新冲突抛出。
+
+### `DELETE /templates/:id`
+
+任意成功的空响应或 JSON 响应都视为删除成功。
+
+仓储和命名空间固定于本次挂载。切换租户时更改组件 `key`，而不是热替换仓储 prop。

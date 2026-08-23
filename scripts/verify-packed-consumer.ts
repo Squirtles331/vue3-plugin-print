@@ -24,7 +24,7 @@ try {
     'import { createApp, h } from "vue";',
     'import PrintTemplateStudioPlugin, { PrintTemplateStudio } from "@squirtles331/vue3-plugin-print";',
     'import "@squirtles331/vue3-plugin-print/style.css";',
-    'const app = createApp({ render: () => h(PrintTemplateStudio, { height: 320, storageKey: "consumer-check" }) });',
+    'const app = createApp({ render: () => h(PrintTemplateStudio, { height: 320, storageNamespace: "consumer-check" }) });',
     'app.use(PrintTemplateStudioPlugin);',
     'app.mount("#app");',
   ].join('\n'))
@@ -84,13 +84,16 @@ try {
     assert.equal(typeof entry.default, 'object', `${format} entry must expose the plugin as its default export.`)
     assert.equal(typeof entry.PrintTemplateStudio, 'object', `${format} entry must expose PrintTemplateStudio.`)
     assert.equal(typeof entry.createBlankTemplateDocument, 'function', `${format} entry must expose createBlankTemplateDocument.`)
+    for (const removedExport of ['serializeTemplateDocument', 'createPublishReadyTemplatePayload', 'TEMPLATE_SCHEMA_VERSION']) {
+      assert.equal(removedExport in entry, false, `${format} entry must not expose ${removedExport}.`)
+    }
   }
   const declarations = readFileSync(resolve(installedPackageRoot, 'dist', 'index.d.ts'), 'utf8')
   for (const declaration of ['PrintTemplateStudio', 'PrintPolicy', 'TemplateDocument', 'TemplateRepository']) {
     assert.match(declarations, new RegExp(`\\b${declaration}\\b`), `Packed declarations must expose ${declaration}.`)
   }
   const publicTypes = readFileSync(resolve(installedPackageRoot, 'dist', 'print-designer', 'types.d.ts'), 'utf8')
-  for (const declaration of ['whenReady', 'allowIncomplete']) {
+  for (const declaration of ['whenReady', 'loadTemplate', 'getTemplate', 'setRuntimeData', 'allowIncomplete']) {
     assert.match(publicTypes, new RegExp(`\\b${declaration}\\b`), `Packed generated types must expose ${declaration}.`)
   }
   console.log('Packed consumer build passed.')

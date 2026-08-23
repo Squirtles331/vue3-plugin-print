@@ -4,6 +4,7 @@ import type {
   ElementPresetRepository,
   PrintElementType,
   PrintPolicy,
+  PrintTemplateStudioErrorCode,
   PrintTemplateStudioErrorPayload,
   RuntimeDataDraftRepository,
   TemplateDocument,
@@ -13,6 +14,7 @@ import type {
   TemplateLoadResult,
   TemplateRepository,
   TemplateResult,
+  TemplateSummary,
   UnknownRecord,
 } from '../types.js'
 import type { ObjectPatch } from './stores/documentStore'
@@ -25,7 +27,7 @@ import { createLocalElementPresetRepository, instantiateElementPreset } from '..
 import { createLocalRuntimeDataDraftRepository } from '../template/runtimeDataDraftRepository.js'
 import StarterTemplateDialog from '../template/StarterTemplateDialog.vue'
 import { instantiateStarterTemplate, listStarterTemplates } from '../template/templateCatalog.js'
-import { createPublishReadyTemplatePayload, serializeTemplateDocument } from '../template/templateDocument.js'
+import { serializeTemplateDocument } from '../template/templateDocument.js'
 import { downloadTemplateInterchange, parseTemplateInterchange } from '../template/templateInterchange.js'
 import TemplateLibraryDialog from '../template/TemplateLibraryDialog.vue'
 import { createLocalTemplateRepository } from '../template/templateRepository.js'
@@ -62,7 +64,6 @@ interface SelectionOptions { editable?: boolean }
 interface RuntimeDataUpdateOptions { persist?: boolean, emitChange?: boolean }
 interface LoadTemplateOptions { markAsDirty?: boolean }
 interface ReplaceTemplateOptions extends LoadTemplateOptions { force?: boolean }
-interface TemplateSummary { id: string, name: string, updatedAt: string }
 const props = withDefaults(defineProps<EditorRootProps>(), {
   repository: null,
   presetRepository: null,
@@ -107,6 +108,22 @@ const { runtimeData: previewRuntimeData } = storeToRefs(previewStore)
 const { selectedIds } = storeToRefs(selectionStore)
 const { allowOverflowDrag } = storeToRefs(viewportStore)
 let elementClipboard: ClipboardContents | null = null
+type NudgeCommand = NonNullable<ReturnType<typeof createPatchTransactionCommand>>
+let nudgeSession: { key: string, command: NudgeCommand } | null = null
+let nudgeSessionTimer: number | undefined
+function endNudgeSession(): void {
+  if (nudgeSessionTimer !== undefined) {
+    window.clearTimeout(nudgeSessionTimer)
+    nudgeSessionTimer = undefined
+  }
+  nudgeSession = null
+}
+function scheduleNudgeSessionEnd(): void {
+  if (nudgeSessionTimer !== undefined) {
+    window.clearTimeout(nudgeSessionTimer)
+  }
+  nudgeSessionTimer = window.setTimeout(endNudgeSession, 450)
+}
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
 }
@@ -131,15 +148,16 @@ class TemplateIssuesError extends Error {
     this.issues = issues
   }
 }
-function reportError(scope: string, error: unknown, fallback: string): void {
-  const message = errorMessage(error, fallback)
+function reportError(scope: string, error: unknown, fallback: string, code: PrintTemplateStudioErrorCode = 'REPOSITORY_FAILED'): void {
+  const message = fallback
   const issues = errorIssues(error)
   PdMessage.error(message)
   emit('error', {
+    code,
     scope,
-    error,
     message,
     ...(issues ? { issues } : {}),
+    ...(error !== undefined && error !== null ? { cause: error } : {}),
   })
 }
 function currentTemplateResult(): TemplateResult {
@@ -300,7 +318,17 @@ function nudgeSelection(event: KeyboardEvent): boolean {
   if (!command) {
     return false
   }
+  const sessionKey = objects.map(object => object.id).sort().join('|')
+  if (nudgeSession?.key === sessionKey && historyStore.undoStack.at(-1) === nudgeSession.command) {
+    documentStore.applyObjectPatches(patches)
+    nudgeSession.command.setPatches(patches)
+    scheduleNudgeSessionEnd()
+    return true
+  }
+  endNudgeSession()
   executeEditorCommand(historyStore, command)
+  nudgeSession = { key: sessionKey, command }
+  scheduleNudgeSessionEnd()
   return true
 }
 function groupSelectedObjects() {
@@ -340,6 +368,9 @@ function onWindowKeyDown(event: KeyboardEvent): void {
   }
   const modifier = event.ctrlKey || event.metaKey
   const key = String(event.key || '').toLowerCase()
+  if (!['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key)) {
+    endNudgeSession()
+  }
   if (modifier && key === 'z') {
     if (event.shiftKey) {
       historyStore.redo()
@@ -415,7 +446,7 @@ async function onCreateStarter(starterId: string): Promise<void> {
     }
   }
   try {
-    loadTemplateDocument(instantiateStarterTemplate(starterId), { markAsDirty: true })
+    commitTemplateDocument(instantiateStarterTemplate(starterId), { markAsDirty: true })
   }
   catch (error) {
     PdMessage.error(errorMessage(error, '无法创建起始模板'))
@@ -445,24 +476,24 @@ async function onDeleteTemplate(id: string): Promise<void> {
   try {
     const removed = await repository.delete(id)
     await refreshTemplateLibrary()
-    PdMessage[removed ? 'success' : 'warning'](removed ? 'Saved template deleted from this browser' : 'Saved template no longer exists')
+    PdMessage[removed ? 'success' : 'warning'](removed ? '模板已删除' : '模板不存在或已被删除')
   }
   catch (error) {
-    reportError('repository.delete', error, 'Unable to delete the saved template')
+    reportError('repository.delete', error, '删除模板失败')
   }
 }
 async function onClearTemplateLibrary() {
   if (typeof repository.clear !== 'function') {
-    reportError('repository.clear', null, 'This template repository does not support clearing all templates.')
+    reportError('repository.clear', null, '当前模板仓储不支持清空模板库。')
     return
   }
   try {
     await repository.clear()
     await refreshTemplateLibrary()
-    PdMessage.success('Saved templates cleared from this browser')
+    PdMessage.success('模板库已清空')
   }
   catch (error) {
-    reportError('repository.clear', error, 'Unable to clear saved templates')
+    reportError('repository.clear', error, '清空模板库失败')
   }
 }
 function onImportTemplate() {
@@ -474,9 +505,17 @@ function onImportTemplate() {
     if (!file) {
       return
     }
-    const imported = parseTemplateInterchange(await file.text())
+    let imported: ReturnType<typeof parseTemplateInterchange>
+    try {
+      imported = parseTemplateInterchange(await file.text())
+    }
+    catch (error) {
+      reportError('template.import', error, '无法读取设计器模板文件', 'IMPORT_INVALID')
+      return
+    }
     if (!imported.document) {
-      PdMessage.error(imported.issues?.[0]?.message || '模板导入失败')
+      const error = new TemplateIssuesError(imported.issues?.[0]?.message || '模板导入失败', imported.issues)
+      reportError('template.import', error, '模板导入失败', 'IMPORT_INVALID')
       return
     }
     if (documentStore.dirty) {
@@ -487,7 +526,7 @@ function onImportTemplate() {
         return
       }
     }
-    loadTemplateDocument(imported.document, { markAsDirty: true })
+    commitTemplateDocument(imported.document, { markAsDirty: true })
     historyStore.reset()
     PdMessage.success('模板已导入')
   }, { once: true })
@@ -564,7 +603,7 @@ async function openTemplate(id: string): Promise<void> {
   try {
     const document = await repository.get(id)
     if (!document) {
-      PdMessage.error('模板不存在或已被删除')
+      reportError('repository.get', null, '模板不存在或已被删除')
       return
     }
     if (documentStore.dirty) {
@@ -575,9 +614,10 @@ async function openTemplate(id: string): Promise<void> {
         return
       }
     }
-    const result = loadTemplateDocument(document)
+    const result = commitTemplateDocument(document)
     if (!result.document) {
-      PdMessage.error(result.issues?.[0]?.message || '模板无法加载')
+      const error = new TemplateIssuesError(result.issues?.[0]?.message || '模板无法加载', result.issues)
+      reportError('template.load', error, '模板无法加载', 'TEMPLATE_INVALID')
       return
     }
     historyStore.reset()
@@ -585,20 +625,21 @@ async function openTemplate(id: string): Promise<void> {
     PdMessage.success('模板已打开')
   }
   catch (error) {
-    PdMessage.error(errorMessage(error, '打开模板失败'))
+    reportError('repository.get', error, '打开模板失败')
   }
 }
 async function onSaveTemplate() {
   const result = currentTemplateResult()
   if (!result.valid || !result.document) {
-    PdMessage.error(result.issues[0]?.message || '模板校验失败')
+    const error = new TemplateIssuesError(result.issues[0]?.message || '模板校验失败', result.issues)
+    reportError('repository.save', error, '模板无法保存', 'TEMPLATE_INVALID')
     return
   }
   try {
     const saved = await repository.save(result.document)
-    loadTemplateDocument(saved)
+    commitTemplateDocument(saved)
     await refreshTemplateLibrary()
-    PdMessage.success('模板已保存到本地仓储')
+    PdMessage.success('模板保存成功')
   }
   catch (error) {
     reportError('repository.save', error, '保存模板失败')
@@ -607,8 +648,15 @@ async function onSaveTemplate() {
 function onPreview() {
   const result = currentTemplateResult()
   if (!result.valid || !result.document) {
-    PdMessage.error(result.issues[0]?.message || '模板校验失败')
+    const error = new TemplateIssuesError(result.issues[0]?.message || '模板校验失败', result.issues)
+    reportError('preview.preflight', error, '模板无法预览', 'TEMPLATE_INVALID')
     return
+  }
+  const preflight = validatePrintRuntime(result.document, previewRuntimeData.value, activePrintPolicy.value)
+  if (!preflight.valid) {
+    const issue = preflight.issues.find(item => item.severity === 'error') || preflight.issues[0]
+    const error = new TemplateIssuesError(issue?.message || '预览预检失败', preflight.issues)
+    reportError('preview.preflight', error, '预览预检失败', 'PRINT_PREFLIGHT_FAILED')
   }
   previewDocument.value = result.document
   previewVisible.value = true
@@ -640,34 +688,44 @@ function onFocusIssue(issue: TemplateIssue): void {
   selectionStore.focusedPageId = element.pageId
   shellStore.openRightDock('properties')
 }
-async function onPrint() {
+async function onPrint(runtimeDataOverride?: UnknownRecord) {
   const result = currentTemplateResult()
   if (!result.valid || !result.document) {
-    PdMessage.error(result.issues[0]?.message || '模板校验失败')
+    const error = new TemplateIssuesError(result.issues[0]?.message || '模板校验失败', result.issues)
+    reportError('print.preflight', error, '模板无法打印', 'TEMPLATE_INVALID')
     return
   }
-  const preflight = validatePrintRuntime(result.document, previewRuntimeData.value, activePrintPolicy.value)
+  const runtimeData = runtimeDataOverride === undefined ? previewRuntimeData.value : runtimeDataOverride
+  if (!isRecord(runtimeData)) {
+    reportError('print.runtime-data', null, '运行数据必须是对象', 'RUNTIME_DATA_INVALID')
+    return
+  }
+  const preflight = validatePrintRuntime(result.document, runtimeData, activePrintPolicy.value)
   if (!preflight.valid || !preflight.document) {
     const issue = preflight.issues.find(item => item.severity === 'error') || preflight.issues[0]
     const error = new TemplateIssuesError(issue?.message || '打印预检失败', preflight.issues)
-    onPrintError(error)
+    reportError('print.preflight', error, '打印预检失败', 'PRINT_PREFLIGHT_FAILED')
     return
   }
   try {
     const { printRuntimeDocument } = await import('../runtime/print.js')
-    await printRuntimeDocument({ document: preflight.document, runtimeData: previewRuntimeData.value })
+    await printRuntimeDocument({ document: preflight.document, runtimeData })
   }
   catch (error) {
     onPrintError(error)
   }
 }
 function onPrintError(error: unknown): void {
-  reportError('print', error, '打印输出失败')
+  reportError('print.resource', error, '打印资源加载失败', 'PRINT_RESOURCE_FAILED')
 }
 function onExportPdf() {
   PdMessage.info('PDF 导出不在当前首发范围内。')
 }
 function setRuntimeData(data: unknown, { persist = true, emitChange = true }: RuntimeDataUpdateOptions = {}): void {
+  if (!isRecord(data)) {
+    reportError('runtime-data.set', null, '运行数据必须是对象', 'RUNTIME_DATA_INVALID')
+    return
+  }
   runtimeDataRevision += 1
   previewStore.setRuntimeData(data)
   documentStore.setVariables(collectRuntimeBindingPaths(previewStore.runtimeData))
@@ -737,7 +795,7 @@ function onBindPath(path: string): void {
   shellStore.openRightDock('properties')
   PdMessage.success(`已绑定字段：${path}`)
 }
-function loadTemplateDocument(document: TemplateDocument, options: LoadTemplateOptions = {}): TemplateLoadResult {
+function commitTemplateDocument(document: TemplateDocument, options: LoadTemplateOptions = {}): TemplateLoadResult {
   const result = documentStore.loadTemplateDocument(document, options)
   if (result.document) {
     runtimeDataRevision += 1
@@ -747,7 +805,7 @@ function loadTemplateDocument(document: TemplateDocument, options: LoadTemplateO
   }
   return result
 }
-async function replaceTemplateDocument(document: TemplateDocument, options: ReplaceTemplateOptions = {}): Promise<TemplateLoadResult | null> {
+async function loadTemplate(document: TemplateDocument, options: ReplaceTemplateOptions = {}): Promise<TemplateLoadResult | null> {
   if (documentStore.dirty && !options.force) {
     try {
       await PdMessageBox.confirm('未保存的修改将丢失，是否继续替换？', '替换模板', { type: 'warning' })
@@ -756,19 +814,15 @@ async function replaceTemplateDocument(document: TemplateDocument, options: Repl
       return null
     }
   }
-  const result = loadTemplateDocument(document, options)
+  const result = commitTemplateDocument(document, options)
   if (!result.document) {
-    const error = new TemplateIssuesError(result.issues[0]?.message || '模板版本不受支持。', result.issues)
-    reportError('template.load', error, '模板无法加载')
+    const error = new TemplateIssuesError(result.issues[0]?.message || '模板格式不受支持。', result.issues)
+    reportError('template.load', error, '模板无法加载', 'TEMPLATE_INVALID')
   }
   return result
 }
-function getTemplateDocument(): TemplateResult {
+function getTemplate(): TemplateResult {
   return currentTemplateResult()
-}
-function getPublishReadyTemplatePayload() {
-  const result = currentTemplateResult()
-  return result.valid ? createPublishReadyTemplatePayload(result.document) : { ...result, payload: null }
 }
 function onWindowWheel(event: WheelEvent): void {
   if (!event.ctrlKey) {
@@ -799,6 +853,7 @@ onMounted(() => {
   void restoreRuntimeDataForTemplate()
 })
 onBeforeUnmount(() => {
+  endNudgeSession()
   window.removeEventListener('wheel', onWindowWheel)
   window.removeEventListener('keydown', onWindowKeyDown)
   window.removeEventListener('beforeunload', onBeforeUnload)
@@ -806,7 +861,7 @@ onBeforeUnmount(() => {
     window.clearTimeout(runtimeDraftTimer)
   }
 })
-defineExpose({ setRuntimeData, setHostRuntimeData, setPrintPolicy, getTemplateDocument, getPublishReadyTemplatePayload, loadTemplateDocument, replaceTemplateDocument, print: onPrint })
+defineExpose({ setRuntimeData, setHostRuntimeData, setPrintPolicy, getTemplate, loadTemplate, print: onPrint })
 </script>
 
 <template>
@@ -839,6 +894,7 @@ defineExpose({ setRuntimeData, setHostRuntimeData, setPrintPolicy, getTemplateDo
       v-model:visible="templateLibraryVisible"
       :templates="savedTemplates"
       :loading="templateLibraryLoading"
+      :can-clear="typeof repository.clear === 'function'"
       @refresh="refreshTemplateLibrary"
       @select="openTemplate"
       @remove="onDeleteTemplate"

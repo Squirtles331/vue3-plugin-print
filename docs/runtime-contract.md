@@ -2,9 +2,9 @@
 
 ## Template document
 
-`TemplateDocument v2` is the only persistence and runtime input. It contains `schemaVersion: 2`, `id`, `meta`, `pageSettings`, and `pages[].elements`. Editor-only state such as selection, hover state, zoom, history, thumbnails, and preview caches is stripped before save or runtime use. Documents using a different version or removed field aliases are rejected; no migration or compatibility normalization is performed.
+`TemplateDocument` is the only persistence and runtime input. Its advanced JSON contract contains `schemaVersion: 2`, `id`, `meta`, `pageSettings`, and `pages[].elements`. Editor-only state such as selection, hover state, zoom, history, thumbnails, and preview caches is stripped before save or runtime use. Documents using another format marker or removed field aliases are rejected; no compatibility conversion is performed.
 
-Use `createPublishReadyTemplatePayload()` to obtain the minimal validated payload for a service or business application. A document with validation errors must not be previewed or printed as a successful render.
+Use `validateTemplateDocument()` before accepting an external document, or `getTemplate()` to read the current validated editor document. A document with validation errors must not be previewed or printed as a successful render.
 
 ## Runtime data
 
@@ -27,19 +27,19 @@ The native browser dialog and printer driver still control physical non-printabl
 ## Authoring capabilities
 
 - Starter catalog entries are independently authored sales, dispatch, label-sheet, and blank-page definitions. Creating one always generates new document, page, and element IDs.
-- Templates can be exchanged as a versioned `print-template-studio/template` JSON envelope. Imports are size-limited, validated against the v2 document contract, and assigned a fresh document ID before they can be saved.
+- Templates can be exchanged through the `print-template-studio/template` JSON file envelope. Imports are size-limited, validated against the canonical document contract, and assigned a fresh document ID before they can be saved.
 - Element presets are stored independently from templates. A preset contains only an element blueprint; inserting it creates a new current-page element.
 - The property inspector supports common geometry, visibility, print state, lock state, typography, shape, image, machine-code, table, and multi-label properties. Locking prevents canvas and inspector mutation until the element is unlocked.
 - Text supports wrapping, vertical writing, automatic height, complete typography and box styling. Image fit/position is static; a missing bound image remains an explicit placeholder.
 - Barcodes and QR codes accept only authored presentation options and a bound content value. Their margin, colour, human-readable text, and error-correction settings are not runtime style inputs.
 - Table columns support an explicit safe `valuePath`, a stable display key, alignment, width, and declarative `number`, `currency`, or `date` formatting. Design-row count and omission are `editorHints`, deliberately ignored by preview/print output.
 - Multi-label cells use explicit `primaryPath`, `secondaryPath`, and `tertiaryPath` relative to each record. There is no implicit `title`/`name`/`code` fallback at runtime.
-- Table transformations are declarative JSON only. Runtime supports constrained `sort` and `filterEquals` transforms; arbitrary JavaScript is removed during canonical serialization and rejected at runtime.
+- Table transformations are declarative JSON only. Runtime supports constrained `sort` and `filterEquals` transforms; arbitrary JavaScript fields are rejected.
 - Select multiple canvas elements with Shift, Ctrl, or Command click. Duplicate, z-order, alignment, and distribution use millimetre document coordinates, are stored as one undoable history transaction, skip locked elements, and clamp to the page unless the editor's overflow mode is enabled.
 
 ## Persistence adapters
 
-`TemplateRepository` provides `create`, `list`, `get`, and `save`. The default browser adapter stores versioned documents locally. `createRestTemplateRepository({ baseUrl, getHeaders })` uses conventional `GET /templates`, `GET /templates/:id`, and `PUT /templates/:id`; production callers supply authentication and authorization headers.
+`TemplateRepository` requires `list`, `get`, `save`, and `delete`; `create` and `clear` are optional. The default browser adapter stores canonical documents locally. `createRestTemplateRepository({ baseUrl, getHeaders })` uses `GET /templates`, `GET /templates/:id`, `PUT /templates/:id`, and `DELETE /templates/:id`; production callers supply authentication and authorization headers.
 
 ## Safety, release, and deferred work
 

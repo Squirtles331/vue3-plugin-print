@@ -1,170 +1,123 @@
-# 打印模板工作台
+# @squirtles331/vue3-plugin-print
 
-<p align="center">Vue 3 可嵌入打印设计器 · 内置 UI · JSON 数据绑定 · 浏览器原生打印</p>
+面向 Vue 3 的可视化打印模板设计器。业务应用传入运行数据，用户在模板库中选择或设计模板，预览确认后使用浏览器原生打印。
 
-`@squirtles331/vue3-plugin-print` 是一个独立实现的 Vue 3 可视化打印模板设计器。业务项目安装后即可嵌入完整编辑器，保存 `TemplateDocument v2` 模板、绑定业务 JSON，并通过浏览器原生打印流程输出。
-
-> **当前实现：** 项目已经移除第三方 UI 组件库依赖。按钮、弹窗、标签页、表单控件、反馈提示和图标都由仓库内的 `src/print-designer/ui` primitives 提供；宿主项目不需要安装 Element Plus、Ant Design Vue、Naive UI 等 UI 组件库。
-
-> **首发范围：** 支持最新桌面版 Chrome 与 Edge；不提供 PDF/图片导出、静默/云打印、Vue 2、Web Component 或服务端渲染。
-
-<p align="center">
-  <a href="https://squirtles331.github.io/vue3-plugin-print/">在线演示</a> ·
-  <a href="docs/index.md">完整文档</a> ·
-  <a href="#安装与注册">安装</a> ·
-  <a href="#组件使用">组件使用</a> ·
-  <a href="#仓储与多实例">仓储与多实例</a> ·
-  <a href="#浏览器打印">浏览器打印</a> ·
-  <a href="#参与贡献">参与贡献</a>
-</p>
-
-## 项目特性
-
-- **无第三方 UI 组件库依赖：** 设计器 UI 使用项目内置 primitives，不污染宿主应用的组件库、主题变量或全局样式。
-- **页面设计：** 支持预设/自定义纸张、方向、边距、背景、打印标记、网格、标尺和辅助对齐。
-- **元素编辑：** 支持文本、图片、表格、条码、二维码、页码、直线、矩形、圆形和多标签。
-- **设计工作流：** 支持拖拽、缩放、层级、锁定、对齐/分布、撤销/重做、元素预设和起始模板。
-- **数据绑定：** 一个 JSON 对象驱动文本、图片、条码、二维码、表格和标签网格，路径支持 `customer.name`、`items[0].sku` 等格式。
-- **模板管理：** 使用 `TemplateDocument v2` 作为持久化格式，支持校验、本地保存、导入/导出与可替换仓储；其他 schema 版本会被拒绝，不提供兼容层或自动迁移。
-- **打印运行时：** 预览与浏览器打印共用运行时渲染、分页和预检结果；打印 iframe 不包含选择框、辅助线或编辑器控件。
-
-## 安装与注册
-
-宿主项目需要 Vue `^3.5`。本包会携带 Pinia、CodeMirror、条码和二维码等运行依赖，但不会要求宿主安装任何第三方 UI 组件库。
+## 安装
 
 ```bash
 npm install @squirtles331/vue3-plugin-print
 ```
 
-在入口注册插件并引入样式：
+## 快速开始
 
-```js
-import { createApp } from "vue";
-import App from "./App.vue";
-import PrintTemplateStudioPlugin from "@squirtles331/vue3-plugin-print";
-import "@squirtles331/vue3-plugin-print/style.css";
-
-createApp(App).use(PrintTemplateStudioPlugin).mount("#app");
-```
-
-插件会注册 `PrintTemplateStudio` 和设计器内部 UI 组件。包仅能在浏览器中挂载；Nuxt/SSR 项目请放在客户端组件内。
-
-## 组件使用
+推荐局部引入主组件。首次接入不需要创建或同步模板对象。
 
 ```vue
-<script setup>
-import { ref } from "vue";
+<script setup lang="ts">
+import { PrintTemplateStudio } from '@squirtles331/vue3-plugin-print'
+import '@squirtles331/vue3-plugin-print/style.css'
 
-const template = ref();
-const runtimeData = ref({
-  order: { number: "SO-20260810" },
-  customer: { name: "示例客户" },
-  items: [{ sku: "A-100", name: "标签纸", quantity: 2 }],
-});
-const designer = ref();
-
-function handleError({ scope, error, message }) {
-  console.error(scope, message, error);
+const orderData = {
+  orderNo: 'SO-2026-001',
+  customer: { name: '示例客户' },
+  items: [{ name: '商品 A', qty: 2, price: 19.9, total: 39.8 }],
 }
 </script>
 
 <template>
   <PrintTemplateStudio
-    ref="designer"
-    v-model:template="template"
-    v-model:runtime-data="runtimeData"
-    storage-key="sales-order-template"
-    :height="760"
-    @error="handleError"
+    :runtime-data="orderData"
+    storage-namespace="sales-order"
+    :height="720"
+    @error="console.error"
   />
 </template>
 ```
 
-| 接口 | 说明 |
-| --- | --- |
-| `v-model:template` | 接收并输出规范化后的 `TemplateDocument v2`。 |
-| `v-model:runtime-data` | 预览和打印使用的 JSON 数据；预览面板修改后会回写。 |
-| `repository` | 可选模板仓储，覆盖默认浏览器本地存储。 |
-| `storage-key` | 默认本地仓储的命名空间；同页多实例必须使用不同值。 |
-| `height` | 编辑器高度，默认 `720px`，宽度自动填满宿主容器。 |
-| `print-policy` | 严格打印预检策略，默认阻止不完整数据、空图片/码和越出安全边距的元素；仅在需要时传入 `{ allowIncomplete: true }` 放行。 |
-| `template-change` | 模板内容变化时触发。 |
-| `error` | 仓储、模板校验或打印预检失败时触发，载荷为 `{ scope, error, message }`。 |
-| `ready` | 编辑器实例挂载完成后触发。 |
+默认插件安装方式也可使用，但只会全局注册 `PrintTemplateStudio`，不会向宿主应用注册设计器内部组件：
 
-组件 ref 提供以下方法：
+```ts
+import { createApp } from 'vue'
+import PrintTemplateStudioPlugin from '@squirtles331/vue3-plugin-print'
+import '@squirtles331/vue3-plugin-print/style.css'
 
-| 方法 | 说明 |
-| --- | --- |
-| `loadTemplateDocument(document)` | 加载并校验模板文档。 |
-| `replaceTemplateDocument(document)` | 异步替换并校验模板文档。 |
-| `getTemplateDocument()` | 获取当前模板校验结果。 |
-| `getPublishReadyTemplatePayload()` | 获取适合保存到业务系统的发布载荷。 |
-| `setRuntimeData(data)` | 设置预览和打印数据。 |
-| `print(data?)` | 使用当前模板和传入数据执行浏览器打印。 |
-| `whenReady()` | 返回编辑器挂载完成后的 Promise，适合需要在挂载前协调实例调用的宿主。 |
+createApp(App).use(PrintTemplateStudioPlugin).mount('#app')
+```
 
-## 仓储与多实例
+## 推荐工作流
 
-未提供 `repository` 时，模板和元素预设保存到当前浏览器的本地存储。单个设计器可以省略 `storage-key`；同一页面多个持久化实例必须使用不同键，避免模板库和预设库互相可见。
+1. 局部引入 `PrintTemplateStudio`。
+2. 使用 `:runtime-data` 单向传入业务数据。
+3. 使用内置模板库，或传入业务自己的 `repository`。
+4. 在设计器中点击“保存”，模板才会写入仓储。
+5. 预览通过后打印，并在浏览器打印对话框选择“实际大小”、关闭页眉页脚；模板包含背景色时启用“背景图形”。
 
-```js
-import { createRestTemplateRepository } from "@squirtles331/vue3-plugin-print";
+未传 `runtime-data` 时，设计器会按模板自动保存本机测试数据草稿。测试数据草稿不会写入模板。只有业务明确允许设计器修改宿主状态时，才使用 `v-model:runtime-data`。
+
+`storageNamespace` 默认是 `default`，它同时划分内置模板库、元素预设和测试数据草稿。相同命名空间表示主动共享这些本机数据，不是模板 ID，也不会开启模板自动保存。
+
+`repository` 和 `storageNamespace` 在本次组件挂载期间固定。切换租户或工作区时，请更改 Vue `key` 重新挂载组件。REST 鉴权令牌可通过每次请求都会调用的 `getHeaders()` 动态更新。
+
+## 实例方法
+
+```ts
+import type { PrintTemplateStudioInstance } from '@squirtles331/vue3-plugin-print'
+
+const studio = ref<PrintTemplateStudioInstance>()
+
+await studio.value?.whenReady()
+studio.value?.setRuntimeData(nextData)
+await studio.value?.print()
+await studio.value?.print(oneTimeData)
+```
+
+`print(oneTimeData)` 只在本次预检和打印中使用参数，不改变当前预览数据。持续更新预览请调用 `setRuntimeData()`。
+
+完整实例 API、受控模板同步和模板 JSON 结构属于高级集成能力，见[组件 API](https://squirtles331.github.io/vue3-plugin-print/api/component)与[模板格式](https://squirtles331.github.io/vue3-plugin-print/api/template-format)。
+
+## 模板仓储
+
+```ts
+import { createRestTemplateRepository } from '@squirtles331/vue3-plugin-print'
 
 const repository = createRestTemplateRepository({
-  baseUrl: "https://api.example.com/print",
-  getHeaders: () => ({ Authorization: `Bearer ${token}` }),
-});
+  baseUrl: '/api/print',
+  getHeaders: () => ({ Authorization: `Bearer ${authStore.token}` }),
+})
 ```
 
-仓储适配器需要提供 `list()`、`get(id)`、`save(document)` 和 `delete(id)`。内置本地与 REST 仓储还提供 `create()`，用于在前端生成空白模板草稿；持久化使用 `GET /templates`、`GET /templates/:id`、`PUT /templates/:id` 与 `DELETE /templates/:id`。`clear()` 是本地仓储专用的可选能力。
+仓储列表返回 `{ id, name, updatedAt }[]`，读取和保存使用完整模板；删除能力为必需项。REST 四个端点及响应结构见[仓储示例](https://squirtles331.github.io/vue3-plugin-print/examples/repository)。
 
-也可导入 `createLocalTemplateRepository`、`validateTemplateDocument`、`serializeTemplateDocument` 和 `createPublishReadyTemplatePayload`，用于业务系统的模板管理流程。模板仅接受并输出 `TemplateDocument v2`；导入、读取或传入其他版本会被拒绝，不提供自动迁移或兼容层。
+## 错误处理
 
-## 浏览器打印
+组件的 `error` 事件提供稳定的 `code`、`scope`、中文 `message`，并在适用时包含 `issues` 和 `cause`。错误码包括：
 
-- 工具栏打印和组件 `print(data?)` 会执行同一套预检：模板结构错误和不支持的运行时规则会阻止打印，并通过 `error` 事件返回问题信息。
-- 缺失的文本、图片、条码、二维码、表格或多标签绑定会作为预览/打印提示展示；运行时不会回退到设计时示例数据。
-- 预览中应先检查变量缺失、图片、条码、二维码与长表格分页。
-- 原生打印对话框中使用 100%/实际大小，并关闭浏览器页眉页脚。
-- 图片 URL 必须可由浏览器访问；无效图片会显示占位或错误状态。
-- 打印机不可打印边距和实际尺寸仍需在目标设备上校准。
+- `TEMPLATE_INVALID`
+- `IMPORT_INVALID`
+- `REPOSITORY_FAILED`
+- `RUNTIME_DATA_INVALID`
+- `PRINT_PREFLIGHT_FAILED`
+- `PRINT_RESOURCE_FAILED`
 
-## 本地开发与发布
+`allowIncomplete` 只放宽缺少运行数据、空值和安全区问题，不能绕过模板校验、无效属性或资源加载失败。
+
+## 能力边界
+
+- 支持当前桌面版 Chrome 与 Edge 的浏览器原生打印。
+- 每个设计页只允许一个自动分页表格；表头逐页重复，表脚可逐页重复或仅在最后一页显示。
+- 不提供通用 DOM 打印、PDF/图片导出、静默打印、云打印、SSR 或运行时仓储热切换。
+- 源码、测试、构建脚本和 VitePress 配置使用严格 TypeScript。
+- Vite 开发、Demo 和库构建会生成 `auto-imports.d.ts`。自动导入只服务本仓库源码，不改变 npm 包公开导出，也不会向宿主应用注入全局变量。
+
+## 开发
 
 ```bash
-npm ci
-npm run dev             # 启动 GitHub Pages 演示应用
-npm run build:demo      # 构建演示站到 demo-dist/
-npm run build:library   # 构建 npm 包到 dist/
-npm run verify          # 完整校验
+npm install
+npm run dev
+npm run typecheck
+npm test
+npm run build:library
+npm run docs:build
 ```
 
-源码已迁移到严格 TypeScript 配置，并在 Vite 开发与构建阶段自动导入 Vue 和 Pinia API。`auto-imports.d.ts` 是该自动导入配置生成的类型声明，不应手工编辑；这项设置只作用于本仓库源码，不会改变包的导出接口或向宿主应用注入全局变量。
-
-维护者在 GitHub 仓库 Secrets 中配置 `NPM_TOKEN` 后，推送与 `package.json` 版本一致的 `vX.Y.Z` 标签即可通过 GitHub Actions 发布公开包。
-
-## 开源与来源边界
-
-本仓库以 [MIT](LICENSE) 发布，仅覆盖仓库中可独立授权的代码、文案、模板与资产。项目 UI 已由内部 primitives 实现，能力类别参考不等于复制其他项目的代码、品牌、素材、样式或模板。第三方运行依赖见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-
-## 参与贡献
-
-提交 [Issue](https://github.com/Squirtles331/vue3-plugin-print/issues) 或 Pull Request 前，请阅读 [贡献指南](CONTRIBUTING.md)、[安全策略](SECURITY.md) 和 [发布检查清单](docs/release-checklist.md)。
-
----
-
-## English Quick Start
-
-```bash
-npm install @squirtles331/vue3-plugin-print
-```
-
-```js
-import PrintTemplateStudioPlugin from "@squirtles331/vue3-plugin-print";
-import "@squirtles331/vue3-plugin-print/style.css";
-
-app.use(PrintTemplateStudioPlugin);
-```
-
-Render `<PrintTemplateStudio v-model:template="template" v-model:runtime-data="runtimeData" />`. The package targets Vue 3.5+ and browser-native printing in current desktop Chrome / Edge. It does not require Element Plus or any other third-party UI component library. PDF/image export, silent/cloud printing, Vue 2, Web Components, and SSR are outside the first release scope.
+MIT License
