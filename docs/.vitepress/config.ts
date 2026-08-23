@@ -1,4 +1,7 @@
 import { defineConfig } from 'vitepress'
+import packageMetadata from '../../package.json'
+
+const latestVersion = `v${packageMetadata.version}`
 
 function resolveBase() {
   const configuredBase = process.env.VITEPRESS_BASE || process.env.VITE_BASE_URL
@@ -31,7 +34,7 @@ export default defineConfig({
     nav: [
       { text: '组件', link: '/guide/quick-start' },
       { text: '工具', link: '/guide/comparison' },
-      { text: '版本', link: '/releases/' },
+      { text: latestVersion, link: '/releases/' },
       { text: '演示', link: '/playground' },
     ],
     sidebar: [
@@ -58,10 +61,8 @@ export default defineConfig({
       {
         text: '版本记录',
         items: [
-          { text: '版本首页', link: '/releases/' },
+          { text: '更新日志', link: '/releases/' },
           { text: '开发中', link: '/releases/unreleased' },
-          { text: 'v0.2.0', link: '/releases/v0.2.0' },
-          { text: 'v0.1.0', link: '/releases/v0.1.0' },
         ],
       },
     ],
