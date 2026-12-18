@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
 const requiredFiles = [
   'dist/index.js',
   'dist/index.cjs',
   'dist/index.d.ts',
-  'dist/print-designer/types.d.ts',
+  'dist/business/api.d.ts',
   'dist/style.css',
+  'THIRD_PARTY_NOTICES.md',
+  'LICENSE',
 ]
 for (const file of requiredFiles) {
   assert.equal(existsSync(file), true, `Missing package artifact: ${file}`)
@@ -18,30 +20,25 @@ assert.equal(manifest.private, undefined)
 assert.equal(manifest.exports['.'].import, './dist/index.js')
 assert.equal(manifest.exports['.'].require, './dist/index.cjs')
 assert.equal(manifest.exports['.'].types, './dist/index.d.ts')
+assert.equal(manifest.module, manifest.exports['.'].import)
+assert.equal(manifest.main, manifest.exports['.'].require)
+assert.equal(manifest.types, manifest.exports['.'].types)
 assert.equal(manifest.exports['./style.css'], './dist/style.css')
+assert.ok(!Object.keys(manifest.exports).some(key => /^\.\/(?:legacy|print-designer)\b/.test(key)), 'Old designer subpaths must not be public.')
 assert.deepEqual(manifest.peerDependencies, {
   vue: '^3.5.13',
 })
-assert.equal(manifest.dependencies?.['element-plus'], undefined)
-assert.equal(manifest.dependencies?.['@element-plus/icons-vue'], undefined)
-assert.equal(manifest.devDependencies?.['element-plus'], undefined)
-assert.equal(manifest.devDependencies?.['@element-plus/icons-vue'], undefined)
-const stylesheet = readFileSync('dist/style.css', 'utf8')
-assert.doesNotMatch(stylesheet, /(^|[\n,])\s*(html|body|#app)\s*[,{]/m, 'Package stylesheet must not target host page roots.')
-assert.doesNotMatch(stylesheet, /\.el-[\w-]+/, 'Package stylesheet must not contain Element Plus selectors.')
-for (const file of ['dist/index.js', 'dist/index.cjs']) {
-  const source = readFileSync(file, 'utf8')
-  assert.doesNotMatch(source, /element-plus|@element-plus\/icons-vue/, `${file} must not reference Element Plus.`)
+for (const dependency of ['element-plus', '@element-plus/icons-vue', 'jquery', 'jspdf']) {
+  assert.ok(manifest.dependencies[dependency], `Missing runtime dependency: ${dependency}`)
 }
+assert.equal(manifest.devDependencies['vue-plugin-hiprint'], '0.0.62')
+assert.equal(manifest.dependencies['vue-plugin-hiprint'], undefined, 'hiprint must be bundled to avoid its older jsPDF dependency.')
+assert.match(readFileSync('dist/style.css', 'utf8'), /\.print-designer\b/, 'Missing designer styling.')
 const declarations = readFileSync('dist/index.d.ts', 'utf8')
-for (const publicType of ['PrintTemplateStudio', 'PrintPolicy', 'PrintTemplateStudioErrorCode', 'TemplateDocument', 'TemplateRepository', 'TemplateSummary']) {
-  assert.match(declarations, new RegExp(`\\b${publicType}\\b`), `Type declarations must expose ${publicType}.`)
+for (const symbol of ['PrintBusinessStudio', 'createPrintApi', 'PrintTemplateStudio', 'PrintTemplateStudioInstance', 'HiprintTemplate', 'makeEmptyTemplate', 'parseTemplateFile', 'renderTemplateHtml', 'printTemplate']) {
+  assert.match(declarations, new RegExp(`\\b${symbol}\\b`), `Type declarations must expose ${symbol}.`)
 }
-const publicTypes = readFileSync('dist/print-designer/types.d.ts', 'utf8')
-for (const publicType of ['whenReady', 'loadTemplate', 'getTemplate', 'setRuntimeData', 'allowIncomplete']) {
-  assert.match(publicTypes, new RegExp(`\\b${publicType}\\b`), `Generated public types must expose ${publicType}.`)
-}
-for (const removedExport of ['serializeTemplateDocument', 'createPublishReadyTemplatePayload', 'TEMPLATE_SCHEMA_VERSION']) {
+for (const removedExport of ['TemplateDocument', 'TemplateRepository', 'createBlankTemplateDocument', 'validateTemplateDocument', 'TEMPLATE_SCHEMA_VERSION']) {
   assert.doesNotMatch(declarations, new RegExp(`\\b${removedExport}\\b`), `Type declarations must not expose ${removedExport}.`)
 }
 const npmCli = process.env.npm_execpath
@@ -63,8 +60,28 @@ assert.ok(Array.isArray(packOutput), 'npm pack JSON output must be an array.')
 const packed = packOutput[0]
 assert.ok(isPackResult(packed), 'npm pack JSON output is missing its file list.')
 const packedFiles = new Set(packed.files.map(file => file.path))
-for (const file of ['dist/index.js', 'dist/index.cjs', 'dist/index.d.ts', 'dist/print-designer/types.d.ts', 'dist/style.css']) {
+for (const file of requiredFiles) {
   assert.equal(packedFiles.has(file), true, `npm pack excludes ${file}`)
 }
-assert.equal([...packedFiles].some(file => file.startsWith('demo-dist/')), false, 'npm pack must not include demo artifacts.')
+// Vite emits hashed lazy chunks, including the UMD engine. Check both output formats.
+const engineFormats = new Set<string>()
+for (const path of readdirSync('dist', { encoding: 'utf8', recursive: true })) {
+  if (!/\.(?:c?js|css|d\.ts)$/.test(path)) {
+    continue
+  }
+  const file = `dist/${path.replaceAll('\\', '/')}`
+  assert.ok(packedFiles.has(file), `npm pack excludes generated artifact: ${file}`)
+  if (file.endsWith('.js') || file.endsWith('.cjs')) {
+    const source = readFileSync(file, 'utf8')
+    assert.doesNotMatch(source, /(?:from\s*|(?:require|import)\s*\(\s*)['"]vue-plugin-hiprint['"]/, `${file} still imports hiprint externally.`)
+    if (source.includes('getPrintElementTypeByEntity')) {
+      engineFormats.add(file.endsWith('.cjs') ? 'cjs' : 'es')
+    }
+  }
+}
+assert.deepEqual(engineFormats, new Set(['es', 'cjs']), 'Bundle the hiprint engine in both builds.')
+for (const file of packedFiles) {
+  assert.doesNotMatch(file, /^dist\/(?:legacy|print-designer)\b/, 'npm pack includes files from the removed designer.')
+}
+assert.equal([...packedFiles].some(file => /^(?:demo|demo-dist|docs|src|test|node_modules)\//.test(file)), false, 'npm pack includes application or source files.')
 console.log('Package artifact checks passed.')

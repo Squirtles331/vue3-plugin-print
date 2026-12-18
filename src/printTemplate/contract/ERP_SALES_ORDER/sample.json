@@ -1,0 +1,38 @@
+{
+  "documentNo": "SO20261214001",
+  "orderDate": "2026-12-14",
+  "customerName": "示例设备有限公司",
+  "deliveryDate": "2026-12-25",
+  "contact": "示例经办人",
+  "currency": "人民币",
+  "items": [
+    {
+      "code": "A-01",
+      "name": "深沟球轴承",
+      "spec": "6204",
+      "unit": "个",
+      "quantity": "20",
+      "price": "30.00",
+      "amount": "600.00",
+      "taxRate": "13%",
+      "taxAmount": "78.00"
+    },
+    {
+      "code": "A-02",
+      "name": "轴承座",
+      "spec": "P204",
+      "unit": "件",
+      "quantity": "10",
+      "price": "40.00",
+      "amount": "400.00",
+      "taxRate": "13%",
+      "taxAmount": "52.00"
+    }
+  ],
+  "amount": "1000.00",
+  "taxAmount": "130.00",
+  "totalAmount": "1130.00",
+  "amountInWords": "壹仟壹佰叁拾元整",
+  "deliveryTerms": "送至一号仓库，附产品合格证。",
+  "paymentTerms": "验收后 30 日内结清。"
+}

@@ -1,0 +1,398 @@
+{
+  "panels": [
+    {
+      "index": 0,
+      "name": "备用金报销单",
+      "paperType": "A4",
+      "width": 210,
+      "height": 297,
+      "paperHeader": 18,
+      "paperFooter": 795,
+      "paperNumberDisabled": false,
+      "paperNumberLeft": 270,
+      "paperNumberTop": 810,
+      "paperNumberFormat": "第 ${paperNo} / ${paperCount} 页",
+      "printElements": [
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "备用金报销单",
+            "left": 30,
+            "top": 28,
+            "width": 535,
+            "height": 30,
+            "fontSize": 20,
+            "textAlign": "center",
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "hline",
+            "title": "横线"
+          },
+          "options": {
+            "left": 30,
+            "top": 71,
+            "width": 535,
+            "height": 1
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "报销单号",
+            "left": 30,
+            "top": 87,
+            "width": 242,
+            "height": 18,
+            "fontSize": 10,
+            "field": "documentNo"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "申请日期",
+            "left": 275,
+            "top": 87,
+            "width": 218,
+            "height": 18,
+            "fontSize": 10,
+            "field": "applyDate"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "申请人",
+            "left": 30,
+            "top": 113,
+            "width": 242,
+            "height": 18,
+            "fontSize": 10,
+            "field": "applicantName"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "部门",
+            "left": 275,
+            "top": 113,
+            "width": 218,
+            "height": 18,
+            "fontSize": 10,
+            "field": "departmentName"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "借款单号",
+            "left": 30,
+            "top": 139,
+            "width": 242,
+            "height": 18,
+            "fontSize": 10,
+            "field": "advanceNo"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "借款金额（元）",
+            "left": 275,
+            "top": 139,
+            "width": 218,
+            "height": 18,
+            "fontSize": 10,
+            "field": "advanceAmount"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "qrcode",
+            "title": "二维码"
+          },
+          "options": {
+            "field": "documentNo",
+            "title": "单号",
+            "left": 500,
+            "top": 87,
+            "width": 62,
+            "height": 62,
+            "hideTitle": true
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "费用明细",
+            "left": 30,
+            "top": 175,
+            "width": 535,
+            "height": 18,
+            "fontSize": 12,
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "table",
+            "title": "表格",
+            "editable": true,
+            "columnDisplayEditable": true,
+            "columnTitleEditable": true,
+            "columnResizable": true,
+            "columnAlignEditable": true,
+            "isEnableEditField": false,
+            "isEnableContextMenu": true,
+            "isEnableInsertColumn": true,
+            "isEnableDeleteColumn": true
+          },
+          "options": {
+            "left": 30,
+            "top": 198,
+            "width": 535,
+            "height": 80,
+            "field": "items",
+            "title": "费用明细",
+            "fontSize": 9,
+            "tableHeaderRowHeight": 26,
+            "tableBodyRowHeight": 24,
+            "tableHeaderRepeat": "repeat",
+            "columns": [
+              [
+                {
+                  "title": "费用日期",
+                  "field": "expenseDate",
+                  "width": 100,
+                  "columnId": "expenseDate",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "费用类别",
+                  "field": "category",
+                  "width": 95,
+                  "columnId": "category",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "用途",
+                  "field": "description",
+                  "width": 230,
+                  "columnId": "description",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "金额（元）",
+                  "field": "amount",
+                  "width": 110,
+                  "columnId": "amount",
+                  "align": "right",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "审批记录",
+            "left": 30,
+            "top": 296,
+            "width": 535,
+            "height": 18,
+            "fontSize": 12,
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "table",
+            "title": "表格",
+            "editable": true,
+            "columnDisplayEditable": true,
+            "columnTitleEditable": true,
+            "columnResizable": true,
+            "columnAlignEditable": true,
+            "isEnableEditField": false,
+            "isEnableContextMenu": true,
+            "isEnableInsertColumn": true,
+            "isEnableDeleteColumn": true
+          },
+          "options": {
+            "left": 30,
+            "top": 319,
+            "width": 535,
+            "height": 80,
+            "field": "approvals",
+            "title": "审批记录",
+            "fontSize": 9,
+            "tableHeaderRowHeight": 26,
+            "tableBodyRowHeight": 24,
+            "tableHeaderRepeat": "repeat",
+            "columns": [
+              [
+                {
+                  "title": "审批节点",
+                  "field": "nodeName",
+                  "width": 135,
+                  "columnId": "nodeName",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "审批人",
+                  "field": "approverName",
+                  "width": 100,
+                  "columnId": "approverName",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "审批意见",
+                  "field": "result",
+                  "width": 140,
+                  "columnId": "result",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "审批时间",
+                  "field": "approvedAt",
+                  "width": 160,
+                  "columnId": "approvedAt",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "报销金额（元）",
+            "left": 30,
+            "top": 417,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10,
+            "field": "expenseAmount"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "人民币大写",
+            "left": 30,
+            "top": 441,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10,
+            "field": "amountInWords"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "应退金额（元）",
+            "left": 30,
+            "top": 465,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10,
+            "field": "refundAmount"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "应补金额（元）",
+            "left": 30,
+            "top": 489,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10,
+            "field": "supplementAmount"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "报销人签字                        财务签字                        出纳签字",
+            "left": 30,
+            "top": 519,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10
+          }
+        }
+      ]
+    }
+  ]
+}

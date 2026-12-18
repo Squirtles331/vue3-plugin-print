@@ -1,31 +1,18 @@
 # 贡献指南
 
-感谢你帮助改进 Print Template Studio。当前的首要目标是稳定的浏览器模板设计和原生打印闭环；请避免在同一个 Pull Request 中混入 PDF、静默/云打印、跨框架封装或无关格式重写。
+开发基线为 `master`。建议使用 Node.js 24.15+。执行 `npm ci` 安装锁定依赖，再用 `npm run dev` 启动本地应用和 HTTP Mock。文档站使用 `npm run docs:dev`。
 
-## 开发流程
+## 修改设计器
 
-1. 从 `main` 创建聚焦单一问题的分支。
-2. 使用 `npm ci` 安装锁定依赖，使用 `npm run dev` 本地验证。
-3. 为可观察的行为变化补充或更新测试；不要依赖真实业务数据、远程图片或可执行脚本。
-4. 提交前运行 `npm run verify`。
-5. 使用 Pull Request 模板说明用户影响、测试结果、已知限制和截图（如涉及界面）。截图必须来自本项目，不得使用参考项目的界面或品牌资产。
+- `src/printTemplate` 封装 vue-plugin-hiprint 的原生面板、元素、编辑会话、预览和浏览器打印。优先复用引擎的能力。模板持久化采用 hiprint JSON。
+- `src/business` 实现业务请求、草稿版本和正式单据预览。`src/index.ts` 定义公开组件和函数。Vue 使用组合式 API 和显式导入。
+- 修改接口时同步更新 `demo/mock.ts`、[接口定义](docs/public/print-api.yaml)、前后端文档和测试。添加演示单据时提供脱敏的字段、数据和模板，并在 `demo/scenarios.ts` 登记。
+- 引擎升级时核对选择、表格编辑、历史、销毁和打印样式。上游包内的旧版 jsPDF 通过根项目覆盖规则替换，库构建将 hiprint 打入异步模块。请用独立的安装测试检查下游依赖版本。
 
-## 工具链约定
+## 验证
 
-- `src` 中的 Vue 和 Pinia 运行时 API 由 `unplugin-auto-import` 自动导入；不要为这些 API 添加显式导入。
-- 类型、组件和其他模块依赖必须继续使用显式导入，确保公共类型和模块边界清晰。
-- 代码格式由 `@antfu/eslint-config` 管理；提交前运行 `npm run lint`，需要修复时使用 `npm run lint -- --fix`。
+运行 `npm run verify`，确认 lint、类型、单元测试、Pages、库构建、打包、消费端安装与生产依赖审计通过。随后运行 `npm run test:browser`。浏览器测试使用本机 Chrome 或 Playwright Chromium，缺少浏览器时可先运行 `npx playwright install chromium`。
 
-## 设计约束
+打印变化需要核对纸张大小、表格分页、条码和实际打印结果。自动化测试拦截打印调用，不能替代打印机验收。提交时注明影响范围、复现步骤、验证结果及限制。涉及界面时附本项目脱敏截图。请勿提交访问凭据、实际业务记录或无授权素材。
 
-- 持久化输入保持为 `TemplateDocument v2`；不接受旧版本或已移除字段别名，保存时不得写入选择态、缩放、历史或预览缓存。
-- 运行时 JSON 仅驱动内容与集合数据，不能改变模板布局、样式或执行 JavaScript。
-- 预览和打印必须共用运行时渲染语义；编辑器控件不得进入打印输出。
-- 默认支持最新桌面 Chrome 与 Edge。涉及纸张尺寸或打印的变更必须更新并执行 [浏览器打印验收](docs/browser-print-acceptance.md)。
-
-## 提交与评审
-
-- 一项 Pull Request 只解决一个清晰的问题，并说明是否存在破坏性变更。
-- 新增依赖须说明用途和许可证，并更新 `THIRD_PARTY_NOTICES.md`。
-- 不提交密钥、真实客户数据、受版权保护的模板/截图，或未经确认来源的代码与资产。
-- 维护者会检查功能、测试、文档、来源边界和浏览器打印影响后再合并。
+安全问题请遵循[安全策略](SECURITY.md)。

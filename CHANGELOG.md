@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### 2.0.0
+
+- 默认设计器、模板预览和浏览器打印改用 vue-plugin-hiprint 0.0.62，保存原生 `panels` JSON。移除原有设计器和文档演示模块，旧模板需按[迁移指南](docs/hiprint/migration.md)重建。
+- 增加 `PrintBusinessStudio` 和 `createPrintApi`，支持版本冲突检测、草稿保存、发布及按单号读取正式版。
+- 增加采购、销售、OA、仓库和生产共 10 个场景，以及 HTTP 和浏览器 Mock、OpenAPI 契约和前后端指南。
+- `PrintTemplateStudio` 支持本地模板、导入导出、字段绑定、预览、打印和宿主保存回调。只接受可信模板及数据，见[安全策略](SECURITY.md)。
+
+## [1.0.0]
+
 ### Breaking Changes
 
 - 模板持久化与运行时输入已固定为 `TemplateDocument v2`（`schemaVersion: 2`）。v1 模板及已移除的字段别名会被拒绝；包不再提供自动迁移或兼容层，升级前请在业务侧完成模板转换或重新创建模板。

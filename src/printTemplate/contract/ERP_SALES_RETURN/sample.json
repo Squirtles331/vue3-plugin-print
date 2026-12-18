@@ -1,0 +1,42 @@
+{
+  "documentNo": "SR20261217001",
+  "returnDate": "2026-12-17",
+  "customerName": "示例设备有限公司",
+  "orderNo": "SO20261214001",
+  "warehouse": "一号仓库 · 退货区",
+  "sourceNo": "CK20261216001",
+  "handler": "示例销售员",
+  "currency": "人民币",
+  "items": [
+    {
+      "code": "A-01",
+      "name": "深沟球轴承",
+      "spec": "6204",
+      "unit": "个",
+      "quantity": "2",
+      "price": "30.00",
+      "amount": "60.00",
+      "taxRate": "13%",
+      "taxAmount": "7.80",
+      "reason": "客户余料"
+    },
+    {
+      "code": "A-02",
+      "name": "轴承座",
+      "spec": "P204",
+      "unit": "件",
+      "quantity": "1",
+      "price": "40.00",
+      "amount": "40.00",
+      "taxRate": "13%",
+      "taxAmount": "5.20",
+      "reason": "客户余料"
+    }
+  ],
+  "amount": "100.00",
+  "taxAmount": "13.00",
+  "totalAmount": "113.00",
+  "amountInWords": "壹佰壹拾叁元整",
+  "settlement": "验收入库后抵扣当期应收款。",
+  "remark": "原包装退回，质检合格后转可用库存。"
+}

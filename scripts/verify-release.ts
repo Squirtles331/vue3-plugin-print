@@ -8,7 +8,6 @@ const commands = [
   ['run', 'lint'],
   ['run', 'typecheck'],
   ['test'],
-  ['run', 'test:performance'],
   ['run', 'test:pages-build'],
   ['run', 'build:demo'],
   ['run', 'build:library'],

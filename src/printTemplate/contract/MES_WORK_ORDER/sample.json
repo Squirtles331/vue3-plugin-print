@@ -1,0 +1,37 @@
+{
+  "documentNo": "MO20261214001",
+  "workshop": "精加工一车间",
+  "productName": "传动轴总成",
+  "productCode": "ZC-200",
+  "quantity": "100",
+  "dueDate": "2026-12-20",
+  "operations": [
+    {
+      "sequence": "10",
+      "name": "粗车",
+      "station": "CNC-01",
+      "requirement": "预留精加工余量 0.5 mm"
+    },
+    {
+      "sequence": "20",
+      "name": "精磨",
+      "station": "M-02",
+      "requirement": "按图纸检验外径"
+    }
+  ],
+  "materials": [
+    {
+      "code": "M-01",
+      "name": "轴坯",
+      "unit": "件",
+      "quantity": "100"
+    },
+    {
+      "code": "M-02",
+      "name": "轴承",
+      "unit": "个",
+      "quantity": "200"
+    }
+  ],
+  "remark": "首件检验合格后转批量加工。"
+}

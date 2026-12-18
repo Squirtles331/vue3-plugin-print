@@ -30,12 +30,12 @@ jobs:
         run: npm run typecheck
       - name: Run unit tests
         run: npm test
-      - name: Run pagination performance check
-        run: npm run test:performance
       - name: Verify GitHub Pages build paths
         run: npm run test:pages-build
       - name: Build demo and package
         run: npm run build:demo && npm run build:library
+      - name: Exercise local and business printing in Chrome
+        run: npm run test:browser
       - name: Inspect package contents
         run: npm run test:package
       - name: Build packed consumer

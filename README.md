@@ -1,242 +1,215 @@
-<p align="center">
-  <img src="./docs/public/logo.svg" width="88" height="88" alt="Vue3 打印模板设计器 Logo">
-</p>
+# Vue 3 打印模板设计器
 
-<h1 align="center">Vue3 打印模板设计器</h1>
+基于 [vue-plugin-hiprint 0.0.62](https://github.com/CcSimple/vue-plugin-hiprint) 的可视化设计器。前端负责拖放排版、绑定字段、预览和浏览器打印。后端返回字段字典和单据数据，保存原生 hiprint JSON，管理草稿和已发布版本。
 
-<p align="center">
-  <code>@squirtles331/vue3-plugin-print</code>
-</p>
+[打开业务演示](https://squirtles331.github.io/vue3-plugin-print/demo/?scenario=ERP_SALES_ORDER) · [本地设计器](https://squirtles331.github.io/vue3-plugin-print/demo/) · [完整文档](https://squirtles331.github.io/vue3-plugin-print/) · [GitHub](https://github.com/Squirtles331/vue3-plugin-print) · [Gitee](https://gitee.com/songtonngxue/vue3-plugin-print) · [OpenAPI 3.0](docs/public/print-api.yaml)
 
-<p align="center">
-  面向 Vue 3 的可视化打印模板设计器。让开发者快速接入打印能力，让业务操作员自行维护订单、出库单、标签和长表格模板。
-</p>
+![销售订单设计器，顶部可选择业务单据并查看草稿与发布版本](docs/public/business-studio.png)
 
-<p align="center">
-  <a href="https://www.npmjs.com/package/@squirtles331/vue3-plugin-print"><img src="https://img.shields.io/npm/v/@squirtles331/vue3-plugin-print?color=409eff&label=npm" alt="npm version"></a>
-  <a href="https://www.npmjs.com/package/@squirtles331/vue3-plugin-print"><img src="https://img.shields.io/npm/dm/@squirtles331/vue3-plugin-print?color=42b883&label=downloads" alt="npm downloads"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-42b883" alt="MIT License"></a>
-  <a href="https://github.com/Squirtles331/vue3-plugin-print/actions/workflows/ci.yml"><img src="https://github.com/Squirtles331/vue3-plugin-print/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <img src="https://img.shields.io/badge/Vue-3.5%2B-42b883" alt="Vue 3.5+">
-</p>
+**按使用场景选择入口**
 
-<p align="center">
-  <a href="https://gitee.com/songtonngxue/vue3-plugin-print">国内入口</a> ·
-  <a href="https://squirtles331.github.io/vue3-plugin-print/">完整文档</a> ·
-  <a href="https://squirtles331.github.io/vue3-plugin-print/demo/">在线演示</a> ·
-  <a href="https://squirtles331.github.io/vue3-plugin-print/guide/quick-start">快速开始</a> ·
-  <a href="https://squirtles331.github.io/vue3-plugin-print/api/component">API</a> ·
-  <a href="./CHANGELOG.md">更新日志</a>
-</p>
+| 需求 | 前端 | 后端 |
+| --- | --- | --- |
+| 独立设计、导入和导出模板 | [PrintTemplateStudio](#只在浏览器中设计) | 无需服务端 |
+| 在系统中维护单据模板、保存、发布 | [PrintBusinessStudio](#前端接入业务设计器) | [五个 JSON 接口](#后端实现五个接口) |
+| 已有单据列表，增加一个打印按钮 | [createPrintApi + printTemplate](#在单据列表中打印) | 只需查询正式单据的接口 |
 
-## 访问入口
+> v2 已移除旧设计器。已有 `TemplateDocument` 文件的项目请先备份模板并阅读[迁移指南](docs/hiprint/migration.md)。新版接受 hiprint 的 `panels` 格式，不能直接读取旧的 `pages` 数据。
 
-根据当前网络环境选择入口。GitHub Pages 提供完整的 VitePress 站点和在线场景；Gitee 用于国内直连源码与 Markdown 文档。
+## 先跑通一张单据
 
-| 访问方式 | 文档地址 | 演示地址 | 源码地址 |
-| --- | --- | --- | --- |
-| 国内直接访问 | [Gitee 中文文档源码](https://gitee.com/songtonngxue/vue3-plugin-print/tree/master/docs) | [从 Gitee 克隆后本地运行](#本地运行演示)，地址为 `http://localhost:5173` | [Gitee](https://gitee.com/songtonngxue/vue3-plugin-print) |
-| 国内可能需要代理 | [VitePress 完整文档](https://squirtles331.github.io/vue3-plugin-print/) | [在线场景演示](https://squirtles331.github.io/vue3-plugin-print/demo/) | [GitHub](https://github.com/Squirtles331/vue3-plugin-print) |
-
-> Gitee Pages 镜像当前尚未发布，因此这里不放置会返回 404 的伪在线地址。国内用户可以直接阅读 Gitee 文档源码，或按下方命令启动完整设计器；正式在线文档和演示以 GitHub Pages 为准。
-
-## 为什么使用它
-
-- **完整设计器直接嵌入：** 一个 Vue 组件提供模板库、画布、属性面板、数据绑定、预览和打印流程。
-- **业务人员可维护模板：** 支持拖放、缩放、复制、组合、图层、对齐、快捷键和元素预设。
-- **10 种打印元素：** 文本、图片、表格、条码、二维码、页码、线条、矩形、圆形和多标签。
-- **真实业务数据驱动：** 标量和数组字段可绑定到订单、出库单、商品标签及表格明细。
-- **长表格与标签场景：** 支持表格分页、重复表头/表脚、汇总和多行多列标签。
-- **仓储可替换：** 默认使用浏览器本地仓储，也可以接入业务系统自己的模板仓储或 REST 接口。
-- **预览与打印一致：** 预览、分页、预检和浏览器原生打印共用同一套运行时渲染逻辑。
-- **宿主依赖清晰：** 无需安装 Element Plus 等第三方 UI 组件库，不会污染宿主组件注册与主题变量。
-
-## 界面预览
-
-<p align="center">
-  <img src="./docs/public/manual/designer-overview.png" alt="Vue3 打印模板设计器界面总览" width="1100">
-</p>
-
-## 安装
-
-项目需要 Vue 3.5 或更高版本。
+从 [GitHub](https://github.com/Squirtles331/vue3-plugin-print) 或 [Gitee](https://gitee.com/songtonngxue/vue3-plugin-print) 克隆代码。建议使用 Node.js 24.15+ 运行仓库开发工具。
 
 ```bash
-npm install @squirtles331/vue3-plugin-print
+npm ci
+npm run dev
 ```
 
-国内安装较慢时可以临时使用 npmmirror：
+打开 [仓库出库单](http://localhost:5173/?scenario=WMS_OUTBOUND)，或在 [本地设计器](http://localhost:5173/) 中点 **业务场景**。
+
+1. 选中标题，调整字号。点 **预览** 看当前编辑结果。
+2. 点 **保存草稿**。首次修改后页面显示“草稿 v2 · 已发布 v1”。这时 **正式单据预览** 仍然读取 v1。
+3. 点 **发布草稿** 并确认。再次打开 **正式单据预览**，核对出库单号 `CK20261216001`、两行物料和新字号，再点 **打印**。
+
+开发服务器同时提供 HTTP Mock。浏览器开发者工具的网络面板可查看完整请求和响应。服务重启后恢复初始版本。静态演示使用相同的 Mock 路由，将修改保存在当前浏览器的 `localStorage` 中。Mock 使用演示数据，没有生产环境的身份验证和持久化保障。
+
+| 场景 | 单据一 | 单据二 |
+| --- | --- | --- |
+| 采购 | [采购订单](src/printTemplate/contract/ERP_PURCHASE_ORDER) `ERP_PURCHASE_ORDER` | [采购退货单](src/printTemplate/contract/ERP_PURCHASE_RETURN) `ERP_PURCHASE_RETURN` |
+| 销售 | [销售订单](src/printTemplate/contract/ERP_SALES_ORDER) `ERP_SALES_ORDER` | [销售退货单](src/printTemplate/contract/ERP_SALES_RETURN) `ERP_SALES_RETURN` |
+| OA | [备用金报销单](src/printTemplate/contract/OA_PETTY_CASH_EXPENSE) `OA_PETTY_CASH_EXPENSE` | [请假申请单](src/printTemplate/contract/OA_LEAVE_REQUEST) `OA_LEAVE_REQUEST` |
+| 仓库 | [仓库入库单](src/printTemplate/contract/WMS_INBOUND) `WMS_INBOUND` | [仓库出库单](src/printTemplate/contract/WMS_OUTBOUND) `WMS_OUTBOUND` |
+| 生产 | [生产工单](src/printTemplate/contract/MES_WORK_ORDER) `MES_WORK_ORDER` | [生产领料单](src/printTemplate/contract/MES_MATERIAL_PICK) `MES_MATERIAL_PICK` |
+
+每个目录里的 `fields.json` 是字段字典，`sample.json` 是脱敏样例，`template.json` 是可直接编辑的模板。要新增一种单据，在后台登记新的 `code`，提供这三份内容，并在列表接口返回它即可。模板中心还提供发票和合格证，适合本地试排。
+
+## 前端接入业务设计器
+
+宿主项目使用 Vue `^3.5.13`。当前源码可以先打包，在业务项目里安装生成的文件。
 
 ```bash
-npm install @squirtles331/vue3-plugin-print --registry=https://registry.npmmirror.com
+# 设计器仓库
+npm run build
+npm pack
+
+# 将 tgz 复制到业务项目根目录后，在业务项目执行
+npm install ./squirtles331-vue3-plugin-print-2.0.0.tgz
 ```
 
-## 快速开始
-
-推荐局部引入主组件，并始终引入组件样式：
+npm 发布 v2 后也可用 `npm install @squirtles331/vue3-plugin-print@^2.0.0`。组件局部引入 Element Plus，样式只需导入一次。包内已经接入 hiprint、jQuery 和打印样式，无需添加 CDN 脚本或安装本地打印客户端。
 
 ```vue
 <script setup lang="ts">
-import { PrintTemplateStudio } from '@squirtles331/vue3-plugin-print'
+import { PrintBusinessStudio } from '@squirtles331/vue3-plugin-print'
 import '@squirtles331/vue3-plugin-print/style.css'
 
-const orderData = {
-  orderNo: 'SO-2026-001',
-  customer: { name: '示例客户' },
-  items: [
-    { sku: 'SKU-001', name: '标签纸', qty: 2, price: 19.9 },
-  ],
-}
-
-function handleError(payload: unknown) {
-  console.error('打印设计器错误：', payload)
+function onError(error: Error) {
+  console.error(error.message)
 }
 </script>
 
 <template>
-  <PrintTemplateStudio
-    :runtime-data="orderData"
-    storage-namespace="sales-order"
-    :height="720"
-    @error="handleError"
+  <PrintBusinessStudio
+    api-base="/api/print"
+    initial-code="ERP_SALES_ORDER"
+    height="100dvh"
+    @error="onError"
   />
 </template>
 ```
 
-运行后按以下顺序完成第一次打印：
+组件会查询场景列表、加载草稿和字段、保存、发布，并按 `documentId` 请求正式单据。省略 `initial-code` 时加载列表第一项。接口需要鉴权时，可通过 `:request` 传入符合 Fetch API 的函数，保留原始 URL、方法和请求体，返回 `Response`。支持传入完整的 API 地址。
 
-1. 点击“新建”，选择起始模板或空白页面。
-2. 插入元素，在数据面板绑定 `orderNo`、`customer.name` 或 `items`。
-3. 点击“保存”，将模板写入当前模板仓储。
-4. 打开“预览”检查数据、分页和安全区。
-5. 点击“打印”，在浏览器对话框中选择“实际大小”并关闭页眉页脚。
+**用仓库演示连接自己的服务**。在根目录 `.env.local` 写入 `VITE_PRINT_API_BASE=https://your-host.example/api/print`，重启 `npm run dev`，打开业务场景。配置后会直接请求该服务。跨域时需要服务端允许演示页面的来源。发布到 npm 的组件只使用宿主传入的接口，不会自动回退到 Mock。
 
-也可以全局安装插件：
+### 在单据列表中打印
+
+业务页面只需传场景编码和当前单号。后端按权限查询实际记录，返回已发布模板和真实数据。无需挂载设计器。
 
 ```ts
-import { createApp } from 'vue'
-import PrintTemplateStudioPlugin from '@squirtles331/vue3-plugin-print'
+import { createPrintApi, printTemplate } from '@squirtles331/vue3-plugin-print'
 import '@squirtles331/vue3-plugin-print/style.css'
-import App from './App.vue'
 
-createApp(App)
-  .use(PrintTemplateStudioPlugin)
-  .mount('#app')
+const api = createPrintApi('/api/print')
+
+export async function printOrder(documentId: string) {
+  const { template, printData } = await api.getDocument('ERP_SALES_ORDER', documentId)
+  await printTemplate(template, printData)
+}
 ```
 
-默认插件安装方式只会全局注册 `PrintTemplateStudio`，不会向宿主应用注册设计器内部组件。
+在打印按钮的点击事件中调用 `printOrder(row.documentNo)`。函数返回表示已发起浏览器打印，请勿据此将业务状态更新为已出纸。
 
-## 文档地图
+### 只在浏览器中设计
 
-| 你想完成的任务 | 推荐文档 |
-| --- | --- |
-| 5 分钟完成安装、设计、预览和打印 | [快速开始](https://squirtles331.github.io/vue3-plugin-print/guide/quick-start) |
-| 学习创建模板、绑定字段和打印校准 | [业务操作手册](https://squirtles331.github.io/vue3-plugin-print/manual/overview) |
-| 选择局部/全局安装及运行数据模式 | [开发者指南](https://squirtles331.github.io/vue3-plugin-print/guide/usage) |
-| 查询 10 种元素的属性与打印注意事项 | [元素参考](https://squirtles331.github.io/vue3-plugin-print/elements/) |
-| 查看订单、出库单、长表格和标签案例 | [场景手册](https://squirtles331.github.io/vue3-plugin-print/recipes/) |
-| 查询 Props、Events 和实例方法 | [组件 API](https://squirtles331.github.io/vue3-plugin-print/api/component) |
-| 接入本地仓储、REST 仓储和多租户 | [模板仓储](https://squirtles331.github.io/vue3-plugin-print/examples/repository) |
-| 根据错误码定位模板、仓储或打印问题 | [错误码](https://squirtles331.github.io/vue3-plugin-print/api/errors) |
-| 查看升级要求与浏览器兼容范围 | [升级与兼容](https://squirtles331.github.io/vue3-plugin-print/resources/compatibility) |
-| 快速排查常见使用问题 | [FAQ](https://squirtles331.github.io/vue3-plugin-print/resources/faq) |
+```vue
+<script setup lang="ts">
+import { shallowRef } from 'vue'
+import { makeEmptyTemplate, PrintTemplateStudio } from '@squirtles331/vue3-plugin-print'
+import '@squirtles331/vue3-plugin-print/style.css'
 
-## 典型场景
+const template = shallowRef(makeEmptyTemplate())
+const data = shallowRef({ documentNo: 'SO20261214001', customerName: '示例设备有限公司' })
+</script>
 
-| 场景 | 关键能力 | 示例 |
+<template>
+  <PrintTemplateStudio
+    v-model:template="template"
+    v-model:runtime-data="data"
+    storage-key="sales-order-design"
+    :height="760"
+  />
+</template>
+```
+
+拖一个文本元素到纸张，点击右侧属性里的字段输入框，选择 `documentNo`，再点 **预览**。本地保存会同时存储模板和预览数据，导出 JSON 只包含模板。组件还提供 `getTemplate()`、`preview()`、`print()` 和 `markSaved(template)`，请在 `ready` 后调用。[查看详细 API](docs/hiprint/api.md)
+
+## 后端实现五个接口
+
+**直接导入 [OpenAPI 文件](docs/public/print-api.yaml)** 即可查看每个接口的参数、响应和错误码。可运行的参考实现见 [Mock 路由](demo/mock.ts) 和 [HTTP 中间件](demo/mockServer.ts)。后端可使用任意语言，响应统一为 JSON。默认地址前缀为 `/api/print`。
+
+| 方法与路径 | 请求 | 成功响应的 `data` |
 | --- | --- | --- |
-| 销售订单 | 标量字段、明细数组、金额与单页版式 | [订单模板](https://squirtles331.github.io/vue3-plugin-print/demo/?scenario=order-template) |
-| 出库单 | 商品明细、追踪编号和 CODE128 条码 | [出库单与条码](https://squirtles331.github.io/vue3-plugin-print/demo/?scenario=dispatch-barcode) |
-| 长表格 | 自动分页、重复表头、表脚与汇总 | [长表格分页](https://squirtles331.github.io/vue3-plugin-print/demo/?scenario=long-table) |
-| 货架标签 | 数组绑定、多行多列和标签分页 | [货架标签](https://squirtles331.github.io/vue3-plugin-print/demo/?scenario=shelf-labels) |
-| 企业模板库 | 自定义仓储、命名空间和租户隔离 | [仓储示例](https://squirtles331.github.io/vue3-plugin-print/demo/?scenario=repository) |
-| 生产排错 | 预检、稳定错误码和宿主错误提示 | [错误处理](https://squirtles331.github.io/vue3-plugin-print/demo/?scenario=error-handling) |
+| `GET /scenarios` | 无 | 场景数组，每项含 `code, name, category, documentId` |
+| `GET /scenarios/{code}` | 无 | 场景信息、字段、样例、最新草稿及两个版本号 |
+| `PUT /scenarios/{code}/draft` | `{ "expectedRevision": 1, "template": {...} }` | `{ "revision": 2, "publishedRevision": 1 }` |
+| `POST /scenarios/{code}/publish` | `{ "expectedRevision": 2 }` | `{ "revision": 2, "publishedRevision": 2 }` |
+| `GET /scenarios/{code}/documents/{documentId}` | 无 | `{ "template": {...}, "printData": {...}, "revision": 2 }`，仅返回已发布版本 |
 
-## 兼容性与能力边界
+### 第一步，返回场景和模板
 
-| 项目 | 支持范围 |
-| --- | --- |
-| Vue | Vue 3.5+ |
-| 浏览器 | 当前桌面版 Chrome、Edge |
-| 输出方式 | 模板驱动预览与浏览器原生打印 |
-| 开发环境 | Node.js 20+ |
-| 模板仓储 | 浏览器本地仓储、自定义仓储、REST 仓储 |
+`GET /api/print/scenarios` 的最小响应
 
-当前版本不提供以下能力：
+```json
+{
+  "data": [
+    { "code": "ERP_SALES_ORDER", "name": "销售订单", "category": "销售", "documentId": "SO20261214001" }
+  ]
+}
+```
 
-- React、Vue 2 或原生 Web Component 接入。
-- 对任意 DOM 节点或已有网页内容直接打印。
-- PDF 或图片导出。
-- 静默打印、云打印、打印客户端或设备级打印机控制。
-- SSR；组件只能在浏览器客户端挂载。
-- 组件挂载期间热切换仓储或命名空间；切换租户时需要通过 Vue `key` 重新挂载。
+`GET /api/print/scenarios/ERP_SALES_ORDER` 的最小可编辑响应
 
-在生产环境使用前，请完整阅读[能力与边界](https://squirtles331.github.io/vue3-plugin-print/guide/capabilities)和[浏览器兼容说明](https://squirtles331.github.io/vue3-plugin-print/guide/typescript-and-compatibility)。
+```json
+{
+  "data": {
+    "code": "ERP_SALES_ORDER",
+    "name": "销售订单",
+    "category": "销售",
+    "documentId": "SO20261214001",
+    "revision": 1,
+    "publishedRevision": 1,
+    "fields": [
+      { "key": "documentNo", "label": "订单编号", "type": "string" },
+      { "key": "items", "label": "商品明细", "type": "array", "children": [
+        { "key": "name", "label": "品名", "type": "string" },
+        { "key": "quantity", "label": "数量", "type": "decimal" }
+      ] }
+    ],
+    "sample": {
+      "documentNo": "SO20261214001",
+      "items": [{ "name": "深沟球轴承", "quantity": 20 }]
+    },
+    "template": {
+      "panels": [{
+        "index": 0, "name": "销售订单", "paperType": "A4",
+        "width": 210, "height": 297,
+        "printElements": [{
+          "printElementType": { "type": "text", "title": "文本" },
+          "options": { "title": "订单编号", "field": "documentNo", "left": 30, "top": 30, "width": 240, "height": 20 }
+        }]
+      }]
+    }
+  }
+}
+```
 
-## 本地运行演示
+这里的模板只显示单号，`items` 留给设计者拖入表格后绑定。文本的 `options.field` 对应 `fields[].key` 和 `sample` 中的同名值。表格绑定数组 `items`，列绑定 `children` 中的 `name`、`quantity`。纸张宽高用 mm，元素位置和宽高用 pt。完整订单可直接使用 [字段](src/printTemplate/contract/ERP_SALES_ORDER/fields.json)、[样例](src/printTemplate/contract/ERP_SALES_ORDER/sample.json) 和 [模板](src/printTemplate/contract/ERP_SALES_ORDER/template.json)。
 
-国内网络推荐从 Gitee 克隆：
+### 第二步，保存和发布
+
+首次使用预置模板时将草稿和正式版初始化为同一版本。为每个租户和场景单独保存记录。`template` 是 JSON 对象，完整保存其 `panels`、元素和选项。接口返回对象，避免重复 JSON 编码。
+
+- **保存草稿**。在事务中比较 `expectedRevision` 与当前 `revision`。一致时写入草稿，版本加一，保留原正式版。
+- **发布**。再次比较版本，把当前草稿复制为正式快照，并将 `publishedRevision` 设为当前 `revision`。
+- **冲突**。版本不一致时返回 HTTP 409 和 `{"message":"模板版本已更新，请重新加载后再操作"}`，保留已有记录。参数缺失、找不到单据、模板校验失败分别返回 400、404、422，错误体使用相同的 `message` 格式。
+
+### 第三步，查询正式单据
+
+收到 `GET /api/print/scenarios/ERP_SALES_ORDER/documents/SO20261214001` 时，读取已发布的模板快照，按单号查询实际业务数据。返回的 `revision` 是正式版版本号。`printData` 的键和明细结构与设计时的 `sample` 一致。以下命令可在本地服务运行时直接查看完整返回值。
 
 ```bash
-git clone https://gitee.com/songtonngxue/vue3-plugin-print.git
-cd vue3-plugin-print
-npm install --registry=https://registry.npmmirror.com
-npm run dev
+curl http://localhost:5173/api/print/scenarios
+curl http://localhost:5173/api/print/scenarios/ERP_SALES_ORDER
+curl http://localhost:5173/api/print/scenarios/ERP_SALES_ORDER/documents/SO20261214001
 ```
 
-打开 <http://localhost:5173> 即可使用原始全屏打印设计器。
+## 上线前检查
 
-文档站和独立场景演示使用单独的开发命令：
+- hiprint 支持 HTML 与可执行格式化函数。只允许可信模板和数据进入渲染流程。业务模式会校验字段、限制脚本，服务端仍需做鉴权、租户隔离、模板选项白名单和资源地址检查。详见[安全策略](SECURITY.md)。
+- 设计器在浏览器运行，SSR 项目请放在客户端页面。建议在桌面 Chrome、Edge 中试印。选择匹配的纸张，按实际大小打印并关闭浏览器页眉和页脚。
+- 运行 `npm run verify` 检查代码、类型、单元测试、文档构建、打包和隔离安装。运行 `npm run build:demo` 后使用 `npm run test:browser` 做 Chrome 流程验收，测试会拦截实际打印。
 
-```bash
-npm run docs:dev
-```
+本仓库的原创代码采用 MIT 许可。上游文档单独列出了底层 jQuery Hiprint 的 LGPL 或商业授权说明，分发前请查阅[上游说明](https://github.com/CcSimple/vue-plugin-hiprint#开源使用说明)。
 
-- VitePress 文档：<http://localhost:5173>
-- 文档场景 Demo：<http://localhost:5174>
-
-## 项目开发
-
-```bash
-npm ci
-npm run dev              # 原始全屏打印设计器
-npm run docs:dev         # VitePress 与独立文档 Demo
-npm run typecheck        # 应用、文档与示例类型检查
-npm test                 # 单元测试与文档契约测试
-npm run build:library    # 构建 npm 发布产物
-npm run verify           # 完整发布前校验
-```
-
-完整命令和贡献要求请阅读[贡献指南](./CONTRIBUTING.md)。
-
-## 参与贡献
-
-欢迎提交 Bug 修复、功能改进、文档修订和打印机兼容反馈。开始前请先阅读：
-
-- [贡献指南](./CONTRIBUTING.md)
-- [行为准则](./CODE_OF_CONDUCT.md)
-- [安全策略](./SECURITY.md)
-- [更新日志](./CHANGELOG.md)
-
-Bug 和功能建议可提交到 [GitHub Issues](https://github.com/Squirtles331/vue3-plugin-print/issues)。安全漏洞请不要公开披露，按照[安全策略](./SECURITY.md)中的方式联系维护者。
-
-## License
-
-[MIT](./LICENSE) © songTongxue
-
----
-
-## English
-
-`@squirtles331/vue3-plugin-print` is an embeddable visual print-template designer for Vue 3.5+. It provides template authoring, runtime JSON bindings, browser/local or custom template repositories, preview, preflight validation, and browser-native printing for current desktop Chrome and Edge.
-
-```bash
-npm install @squirtles331/vue3-plugin-print
-```
-
-```ts
-import { PrintTemplateStudio } from '@squirtles331/vue3-plugin-print'
-import '@squirtles331/vue3-plugin-print/style.css'
-```
-
-See the [documentation](https://squirtles331.github.io/vue3-plugin-print/) and [online demo](https://squirtles331.github.io/vue3-plugin-print/demo/). PDF/image export, silent/cloud printing, SSR, React, Vue 2, and Web Components are outside the current scope.
+[贡献指南](CONTRIBUTING.md) · [版本记录](CHANGELOG.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [MIT 许可证](LICENSE)

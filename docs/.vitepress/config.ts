@@ -12,106 +12,33 @@ function resolveBase() {
   return '/'
 }
 
-const startSidebar = [{
-  text: '开始使用',
+const hiprintSidebar = [{
+  text: 'v2 · hiprint 设计器',
   items: [
-    { text: '产品概览', link: '/guide/introduction' },
-    { text: '安装', link: '/guide/installation' },
-    { text: '5 分钟快速开始', link: '/guide/quick-start' },
-    { text: '能力与边界', link: '/guide/capabilities' },
+    { text: '快速开始', link: '/hiprint/quick-start' },
+    { text: '设计与打印', link: '/hiprint/design' },
+    { text: '业务场景与后端接口', link: '/hiprint/backend' },
+    { text: '模板保存与加载', link: '/hiprint/storage' },
+    { text: '组件与函数 API', link: '/hiprint/api' },
+    { text: '从 v1 升级', link: '/hiprint/migration' },
     { text: '在线演练场', link: '/playground' },
   ],
 }]
 
-const operatorSidebar = [{
-  text: '操作手册',
-  items: [
-    { text: '认识设计器', link: '/manual/overview' },
-    { text: '模板与页面', link: '/manual/templates-and-pages' },
-    { text: '元素与排版', link: '/manual/elements-and-layout' },
-    { text: '数据与绑定', link: '/manual/data-binding' },
-    { text: '表格与多标签', link: '/manual/tables-and-labels' },
-    { text: '预览与打印', link: '/manual/preview-and-print' },
-    { text: '故障排查', link: '/manual/troubleshooting' },
-  ],
-}]
-
-const developerSidebar = [{
-  text: '开发者指南',
-  items: [
-    { text: '集成方式', link: '/guide/usage' },
-    { text: '运行数据', link: '/guide/runtime-data' },
-    { text: '受控模板', link: '/guide/controlled-template' },
-    { text: '实例控制', link: '/guide/instance-control' },
-    { text: '仓储与多租户', link: '/guide/repository-and-tenancy' },
-    { text: 'REST 仓储示例', link: '/examples/repository' },
-    { text: '错误处理', link: '/guide/errors' },
-    { text: 'TypeScript 与兼容性', link: '/guide/typescript-and-compatibility' },
-    { text: '选型对比', link: '/guide/comparison' },
-  ],
-}]
-
-const elementSidebar = [{
-  text: '元素参考',
-  items: [
-    { text: '元素总览', link: '/elements/' },
-    { text: '文本', link: '/elements/text' },
-    { text: '图片', link: '/elements/image' },
-    { text: '表格', link: '/elements/table' },
-    { text: '条码', link: '/elements/barcode' },
-    { text: '二维码', link: '/elements/qrcode' },
-    { text: '页码', link: '/elements/page-number' },
-    { text: '线条', link: '/elements/line' },
-    { text: '矩形', link: '/elements/rect' },
-    { text: '圆形', link: '/elements/circle' },
-    { text: '多标签', link: '/elements/multi-label' },
-  ],
-}]
-
-const recipeSidebar = [{
-  text: '场景示例',
-  items: [
-    { text: '示例总览', link: '/recipes/' },
-    { text: '首次打印', link: '/recipes/first-print' },
-    { text: '订单模板', link: '/recipes/order-template' },
-    { text: '出库单与条码', link: '/recipes/dispatch-barcode' },
-    { text: '长表格分页', link: '/recipes/long-table' },
-    { text: '货架标签', link: '/recipes/shelf-labels' },
-    { text: '受控模板', link: '/recipes/controlled-template' },
-    { text: '仓储与多租户', link: '/recipes/repository' },
-    { text: '预检错误处理', link: '/recipes/error-handling' },
-  ],
-}]
-
-const apiSidebar = [{
-  text: 'API 参考',
-  items: [
-    { text: '组件接口', link: '/api/component' },
-    { text: '仓储接口', link: '/api/repository' },
-    { text: '模板格式', link: '/api/template-format' },
-    { text: '错误码', link: '/api/errors' },
-    { text: '导出与公开类型', link: '/api/exports' },
-  ],
-}]
-
-const resourceSidebar = [{
-  text: '帮助与兼容',
-  items: [
-    { text: '常见问题', link: '/resources/faq' },
-    { text: '升级与兼容', link: '/resources/compatibility' },
-  ],
-}, {
-  text: '版本',
+const releasesSidebar = [{
+  text: '版本记录',
   items: [
     { text: '更新日志', link: '/releases/' },
+    { text: 'v2.0.0', link: '/releases/v2.0.0' },
     { text: 'v1.0.0', link: '/releases/v1.0.0' },
-    { text: '开发中', link: '/releases/unreleased' },
+    { text: 'v0.2.0', link: '/releases/v0.2.0' },
+    { text: 'v0.1.0', link: '/releases/v0.1.0' },
   ],
 }]
 
 export default defineConfig({
   title: 'Vue3 打印模板设计器',
-  description: '@squirtles331/vue3-plugin-print 的集成指南、操作手册、元素参考与 API 文档',
+  description: '@squirtles331/vue3-plugin-print 的 hiprint 设计器接入、业务单据、后端接口、浏览器打印和旧版迁移指南',
   lang: 'zh-CN',
   base: resolveBase(),
   head: [
@@ -121,47 +48,29 @@ export default defineConfig({
   sitemap: {
     hostname: 'https://squirtles331.github.io/vue3-plugin-print/',
   },
-  srcExclude: [
-    'browser-print-acceptance.md',
-    'commercial-edition.md',
-    'commercial-independence-audit.md',
-    'property-support-matrix.md',
-    'release-checklist.md',
-    'release-validation.md',
-    'runtime-contract.md',
-  ],
   cleanUrls: true,
   lastUpdated: true,
   themeConfig: {
     logo: '/logo.svg',
     siteTitle: 'Vue3 打印模板设计器',
     nav: [
-      { text: '开始使用', link: '/guide/introduction', activeMatch: '^/guide/(introduction|installation|quick-start|capabilities)' },
-      { text: '操作手册', link: '/manual/overview', activeMatch: '^/manual/' },
-      { text: '开发者指南', link: '/guide/usage', activeMatch: '^/(guide/(usage|runtime-data|controlled-template|instance-control|repository-and-tenancy|errors|typescript-and-compatibility|comparison)|examples/)' },
-      { text: '元素参考', link: '/elements/', activeMatch: '^/elements/' },
-      { text: 'API 参考', link: '/api/component', activeMatch: '^/api/' },
+      { text: '开始使用', link: '/hiprint/quick-start' },
+      { text: '操作手册', link: '/hiprint/design' },
       {
-        text: '示例与版本',
-        activeMatch: '^/(recipes|resources|releases|playground)',
+        text: '开发者指南',
         items: [
-          { text: '场景示例', link: '/recipes/' },
-          { text: '在线演练场', link: '/playground' },
-          { text: '常见问题', link: '/resources/faq' },
-          { text: '升级与兼容', link: '/resources/compatibility' },
-          { text: latestVersion, link: '/releases/' },
+          { text: '业务场景与后端接口', link: '/hiprint/backend' },
+          { text: '组件与函数 API', link: '/hiprint/api' },
+          { text: '模板保存与加载', link: '/hiprint/storage' },
+          { text: '从 v1 升级', link: '/hiprint/migration' },
         ],
       },
+      { text: '在线演练场', link: '/playground' },
+      { text: latestVersion, link: '/releases/' },
     ],
     sidebar: {
-      '/guide/': [...startSidebar, ...developerSidebar],
-      '/examples/': developerSidebar,
-      '/manual/': operatorSidebar,
-      '/elements/': elementSidebar,
-      '/api/': apiSidebar,
-      '/recipes/': recipeSidebar,
-      '/resources/': resourceSidebar,
-      '/releases/': resourceSidebar,
+      '/hiprint/': hiprintSidebar,
+      '/releases/': releasesSidebar,
     },
     search: {
       provider: 'local',

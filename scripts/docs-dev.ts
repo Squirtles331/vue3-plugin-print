@@ -2,15 +2,11 @@ import type { ChildProcess } from 'node:child_process'
 import { spawn, spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
-const environment = {
-  ...process.env,
-  TS_NODE_PROJECT: resolve('tsconfig.postcss.json'),
-}
 const vitepressCli = resolve('node_modules', 'vitepress', 'bin', 'vitepress.js')
 const viteCli = resolve('node_modules', 'vite', 'bin', 'vite.js')
 const processes = [
-  spawn(process.execPath, [vitepressCli, 'dev', 'docs', '--config', 'docs/.vitepress/config.ts', '--host', 'localhost', '--port', '5173'], { env: environment, stdio: 'inherit' }),
-  spawn(process.execPath, [viteCli, '--config', 'vite.docs-demo.config.ts', '--host', 'localhost', '--port', '5174', '--strictPort'], { env: environment, stdio: 'inherit' }),
+  spawn(process.execPath, [vitepressCli, 'dev', 'docs', '--config', 'docs/.vitepress/config.ts', '--host', 'localhost', '--port', '5173'], { stdio: 'inherit' }),
+  spawn(process.execPath, [viteCli, '--config', 'vite.config.ts', '--host', 'localhost', '--port', '5174', '--strictPort'], { stdio: 'inherit' }),
 ]
 
 let stopping = false

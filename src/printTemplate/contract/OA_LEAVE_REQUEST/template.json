@@ -1,0 +1,529 @@
+{
+  "panels": [
+    {
+      "index": 0,
+      "name": "请假申请单",
+      "paperType": "A4",
+      "width": 210,
+      "height": 297,
+      "paperHeader": 18,
+      "paperFooter": 795,
+      "paperNumberDisabled": false,
+      "paperNumberLeft": 270,
+      "paperNumberTop": 810,
+      "paperNumberFormat": "第 ${paperNo} / ${paperCount} 页",
+      "printElements": [
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "请假申请单",
+            "left": 30,
+            "top": 28,
+            "width": 535,
+            "height": 30,
+            "fontSize": 20,
+            "textAlign": "center",
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "hline",
+            "title": "横线"
+          },
+          "options": {
+            "left": 30,
+            "top": 71,
+            "width": 535,
+            "height": 1
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "documentNo",
+            "title": "申请单号",
+            "left": 30,
+            "top": 87,
+            "width": 242
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "applyDate",
+            "title": "申请日期",
+            "left": 275,
+            "top": 87,
+            "width": 218
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "applicantName",
+            "title": "申请人",
+            "left": 30,
+            "top": 113,
+            "width": 242
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "departmentName",
+            "title": "部门",
+            "left": 275,
+            "top": 113,
+            "width": 218
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "employeeNo",
+            "title": "员工编号",
+            "left": 30,
+            "top": 139,
+            "width": 242
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "leaveType",
+            "title": "假别",
+            "left": 275,
+            "top": 139,
+            "width": 218
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "substitute",
+            "title": "工作代理人",
+            "left": 30,
+            "top": 165,
+            "width": 242
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "balanceBefore",
+            "title": "申请前年假（天）",
+            "left": 275,
+            "top": 165,
+            "width": 218
+          }
+        },
+        {
+          "printElementType": {
+            "type": "qrcode",
+            "title": "二维码"
+          },
+          "options": {
+            "field": "documentNo",
+            "title": "单号",
+            "left": 500,
+            "top": 87,
+            "width": 62,
+            "height": 62,
+            "hideTitle": true
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 12,
+            "title": "请假时段",
+            "left": 30,
+            "top": 201,
+            "width": 535,
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "table",
+            "title": "表格",
+            "editable": true,
+            "columnDisplayEditable": true,
+            "columnTitleEditable": true,
+            "columnResizable": true,
+            "columnAlignEditable": true,
+            "isEnableEditField": false,
+            "isEnableContextMenu": true,
+            "isEnableInsertColumn": true,
+            "isEnableDeleteColumn": true
+          },
+          "options": {
+            "left": 30,
+            "top": 224,
+            "width": 535,
+            "height": 84,
+            "field": "periods",
+            "title": "请假时段",
+            "fontSize": 9,
+            "tableHeaderRowHeight": 26,
+            "tableBodyRowHeight": 26,
+            "tableHeaderRepeat": "repeat",
+            "columns": [
+              [
+                {
+                  "title": "日期",
+                  "field": "date",
+                  "width": 130,
+                  "columnId": "date",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "开始时间",
+                  "field": "startTime",
+                  "width": 106,
+                  "columnId": "startTime",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "结束时间",
+                  "field": "endTime",
+                  "width": 106,
+                  "columnId": "endTime",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "午休（小时）",
+                  "field": "breakHours",
+                  "width": 95,
+                  "columnId": "breakHours",
+                  "align": "right",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "计假（小时）",
+                  "field": "hours",
+                  "width": 98,
+                  "columnId": "hours",
+                  "align": "right",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 12,
+            "title": "审批记录",
+            "left": 30,
+            "top": 326,
+            "width": 535,
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "table",
+            "title": "表格",
+            "editable": true,
+            "columnDisplayEditable": true,
+            "columnTitleEditable": true,
+            "columnResizable": true,
+            "columnAlignEditable": true,
+            "isEnableEditField": false,
+            "isEnableContextMenu": true,
+            "isEnableInsertColumn": true,
+            "isEnableDeleteColumn": true
+          },
+          "options": {
+            "left": 30,
+            "top": 349,
+            "width": 535,
+            "height": 84,
+            "field": "approvals",
+            "title": "审批记录",
+            "fontSize": 9,
+            "tableHeaderRowHeight": 26,
+            "tableBodyRowHeight": 26,
+            "tableHeaderRepeat": "repeat",
+            "columns": [
+              [
+                {
+                  "title": "审批环节",
+                  "field": "step",
+                  "width": 100,
+                  "columnId": "step",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "审批人",
+                  "field": "approver",
+                  "width": 106,
+                  "columnId": "approver",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "审批意见",
+                  "field": "opinion",
+                  "width": 193,
+                  "columnId": "opinion",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "审批时间",
+                  "field": "approvedAt",
+                  "width": 136,
+                  "columnId": "approvedAt",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "totalHours",
+            "title": "计假合计（小时）",
+            "left": 30,
+            "width": 260,
+            "top": 451,
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "totalDays",
+            "title": "折合工作日（天）",
+            "left": 300,
+            "width": 260,
+            "top": 451,
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "balanceAfter",
+            "title": "剩余年假（天）",
+            "left": 30,
+            "width": 260,
+            "top": 477,
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "returnDate",
+            "title": "返岗日期",
+            "left": 300,
+            "width": 260,
+            "top": 477,
+            "fontWeight": "normal"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "reason",
+            "title": "请假事由",
+            "left": 30,
+            "width": 535,
+            "top": 503,
+            "fontWeight": "normal"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "field": "handover",
+            "title": "交接安排",
+            "left": 30,
+            "width": 535,
+            "top": 529,
+            "fontWeight": "normal"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "hline",
+            "title": "横线"
+          },
+          "options": {
+            "left": 30,
+            "top": 565,
+            "width": 535,
+            "height": 1
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "title": "申请人签字：____________",
+            "left": 30,
+            "width": 174,
+            "top": 591
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "title": "代理人签字：____________",
+            "left": 210,
+            "width": 174,
+            "top": 591
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "title": "人事签章：____________",
+            "left": 390,
+            "width": 174,
+            "top": 591
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "height": 18,
+            "fontSize": 10,
+            "title": "签署日期：______ 年 ____ 月 ____ 日",
+            "left": 345,
+            "width": 220,
+            "top": 637,
+            "textAlign": "right"
+          }
+        }
+      ]
+    }
+  ]
+}

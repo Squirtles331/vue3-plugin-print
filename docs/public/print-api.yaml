@@ -1,0 +1,288 @@
+openapi: 3.0.3
+info:
+  title: 打印模板与业务单据接口
+  version: '1.0.0'
+  description: |
+    从场景列表选择 code，加载草稿后用 fields 绑定字段、用 sample 预览。
+    初始 revision 和 publishedRevision 均为 1。保存和发布时，服务端须原子地比较
+    expectedRevision 与当前 revision。收到 409 后，先重新加载并核对修改。
+    正式打印只使用已发布模板及指定单据的数据。示例节选自 ERP_SALES_ORDER 销售订单。
+
+paths:
+  /api/print/scenarios:
+    get:
+      operationId: list
+      summary: 列出打印场景和示例单据编号
+      responses:
+        '200':
+          description: 可用场景
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ScenarioSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/print/scenarios/{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+    get:
+      operationId: load
+      summary: 加载当前草稿、字段定义和预览数据
+      responses:
+        '200':
+          description: 场景详情，包含草稿版本和已发布版本
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/PrintScenario' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidTemplate' }
+
+  /api/print/scenarios/{code}/draft:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+    put:
+      operationId: saveDraft
+      summary: 保存完整草稿
+      description: 校验模板和绑定字段。保存成功后 revision 加 1，已发布版本与模板保持不变。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template, expectedRevision]
+              properties:
+                template: { $ref: '#/components/schemas/HiprintTemplate' }
+                expectedRevision: { $ref: '#/components/schemas/Revision' }
+      responses:
+        '200':
+          description: 新草稿版本及当前已发布版本
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionResponse' }
+              example: { data: { revision: 2, publishedRevision: 1 } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidTemplate' }
+
+  /api/print/scenarios/{code}/publish:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+    post:
+      operationId: publish
+      summary: 发布已保存的草稿
+      description: 将当前草稿快照用于正式打印，令 publishedRevision 等于 revision。发布不增加版本号。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedRevision]
+              properties:
+                expectedRevision: { $ref: '#/components/schemas/Revision' }
+            example: { expectedRevision: 2 }
+      responses:
+        '200':
+          description: 发布后的版本
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VersionResponse' }
+              example: { data: { revision: 2, publishedRevision: 2 } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/InvalidTemplate' }
+
+  /api/print/scenarios/{code}/documents/{documentId}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+      - name: documentId
+        in: path
+        required: true
+        description: 当前业务单据编号，作为独立路径段进行 URL 编码
+        schema: { type: string, minLength: 1 }
+        example: SO20261214001
+    get:
+      operationId: getDocument
+      summary: 获取正式打印所需的已发布模板和业务数据
+      responses:
+        '200':
+          description: 此处 revision 为本次打印使用的已发布版本
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [template, printData, revision]
+                    properties:
+                      template: { $ref: '#/components/schemas/HiprintTemplate' }
+                      printData: { $ref: '#/components/schemas/PrintData' }
+                      revision: { $ref: '#/components/schemas/Revision' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/InvalidTemplate' }
+
+components:
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      description: 场景编码，作为独立路径段进行 URL 编码
+      schema: { type: string, minLength: 1 }
+      example: ERP_SALES_ORDER
+  schemas:
+    ScenarioSummary:
+      type: object
+      required: [code, name, category, documentId]
+      properties:
+        code: { type: string, minLength: 1, example: ERP_SALES_ORDER }
+        name: { type: string, minLength: 1, example: 销售订单 }
+        category: { type: string, minLength: 1, example: 销售 }
+        documentId: { type: string, minLength: 1, example: SO20261214001 }
+    Revision:
+      type: integer
+      minimum: 1
+      maximum: 9007199254740991
+      example: 1
+    PrintVersions:
+      type: object
+      required: [revision, publishedRevision]
+      description: 草稿版本 revision 大于或等于已发布版本 publishedRevision。
+      properties:
+        revision: { $ref: '#/components/schemas/Revision' }
+        publishedRevision: { $ref: '#/components/schemas/Revision' }
+    VersionResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PrintVersions' }
+    PrintScenario:
+      allOf:
+        - $ref: '#/components/schemas/ScenarioSummary'
+        - $ref: '#/components/schemas/PrintVersions'
+        - type: object
+          required: [template, sample, fields]
+          properties:
+            template: { $ref: '#/components/schemas/HiprintTemplate' }
+            sample: { $ref: '#/components/schemas/PrintData' }
+            fields:
+              type: array
+              items: { $ref: '#/components/schemas/PrintField' }
+              example:
+                - { key: documentNo, label: 订单编号, type: string }
+                - { key: customerName, label: 客户, type: string }
+                - key: items
+                  label: 商品明细
+                  type: array
+                  children:
+                    - { key: name, label: 名称, type: string }
+                    - { key: quantity, label: 数量, type: decimal }
+    PrintField:
+      type: object
+      required: [key, label, type]
+      description: 表格绑定 array 字段，并以 children 定义明细列。其他字段省略 children。
+      properties:
+        key: { type: string, minLength: 1 }
+        label: { type: string }
+        type: { type: string, example: string }
+        children:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PrintField' }
+    PrintData:
+      type: object
+      additionalProperties: true
+      example:
+        documentNo: SO20261214001
+        customerName: 示例设备有限公司
+        items:
+          - { name: 深沟球轴承, quantity: '20' }
+          - { name: 轴承座, quantity: '10' }
+    HiprintTemplate:
+      type: object
+      required: [panels]
+      description: |
+        hiprint 原生模板。业务模板禁用 HTML 和脚本。服务端应校验元素、属性及绑定字段，
+        并保留合法的扩展配置。示例仅展示订单编号。
+      properties:
+        panels:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            properties:
+              paperType: { type: string }
+              width: { type: number, description: 纸张宽度（毫米） }
+              height: { type: number, description: 纸张高度（毫米） }
+              printElements:
+                type: array
+                items:
+                  type: object
+                  description: 通过 tid 或 printElementType.type 指定元素类型，options.field 绑定字段。
+                  properties:
+                    tid: { type: string, minLength: 1 }
+                    printElementType:
+                      type: object
+                      required: [type]
+                      properties:
+                        type: { type: string, minLength: 1 }
+                    options: { type: object }
+                  anyOf:
+                    - required: [tid]
+                    - required: [printElementType]
+      example:
+        panels:
+          - index: 0
+            name: 销售订单
+            paperType: A4
+            width: 210
+            height: 297
+            printElements:
+              - printElementType: { type: text, title: 文本 }
+                options: { title: 订单编号, field: documentNo, left: 30, top: 87, width: 242, height: 18, fontSize: 10 }
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+  responses:
+    BadRequest:
+      description: 请求地址、JSON 或必填参数无效
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 请求地址或参数无效 }
+    NotFound:
+      description: 未找到场景或业务单据
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 打印场景不存在 }
+    Conflict:
+      description: expectedRevision 与当前草稿版本不一致
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 模板版本已更新，请重新加载后再操作 }
+    InvalidTemplate:
+      description: 模板内容或字段绑定错误，或模板存储失败
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 组织模板不允许脚本或 HTML，请使用普通字段 }

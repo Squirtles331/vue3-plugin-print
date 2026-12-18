@@ -6,10 +6,10 @@ export default antfu(
     stylistic: true,
     typescript: true,
     vue: true,
-    ignores: ['.tmp/**', 'openspec/**'],
+    ignores: ['.tmp/**', 'openspec/**', 'src/printTemplate/index.vue', 'src/printTemplate/PrintTemplateDesign.vue', 'src/printTemplate/components/PrintTemplateFormDialog.vue'],
   },
   {
-    files: ['**/*.{ts,vue}'],
+    files: ['**/*.{js,ts,vue}'],
     rules: {
       'no-console': 'off',
       'node/prefer-global/process': 'off',

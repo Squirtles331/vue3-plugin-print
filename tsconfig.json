@@ -4,8 +4,15 @@
     "useDefineForClassFields": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["node", "vite/client"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "vite/client"
+    ],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -18,12 +25,13 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "allowJs": false,
+    "allowJs": true,
     "checkJs": false,
     "noEmit": true
   },
   "include": [
     "src/**/*.ts",
+    "demo/**/*.ts",
     "src/**/*.vue",
     "test/**/*.ts",
     "scripts/**/*.ts",
@@ -31,7 +39,16 @@
     "*.ts",
     "*.cts"
   ],
-  "exclude": ["node_modules", "dist", "demo-dist", ".tmp", "openspec"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "demo-dist",
+    ".tmp",
+    "openspec",
+    "src/printTemplate/index.vue",
+    "src/printTemplate/PrintTemplateDesign.vue",
+    "src/printTemplate/components/PrintTemplateFormDialog.vue"
+  ],
   "vueCompilerOptions": {
     "strictTemplates": true
   }

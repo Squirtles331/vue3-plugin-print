@@ -11,5 +11,6 @@
 
 ## Source and scope checks
 
-- [ ] No secrets, real business data, copied upstream code, brand assets, screenshots, or templates are included.
-- [ ] The change stays within the documented v0.1 scope, or an OpenSpec change records the scope expansion.
+- [ ] No secrets or real business data are included.
+- [ ] Any new bundled assets or dependencies include appropriate notices.
+- [ ] Changes to the printing API include matching mocks, tests and OpenAPI definitions.

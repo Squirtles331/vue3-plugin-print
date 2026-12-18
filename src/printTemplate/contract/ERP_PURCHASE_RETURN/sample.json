@@ -1,0 +1,42 @@
+{
+  "documentNo": "PR20261217001",
+  "returnDate": "2026-12-17",
+  "supplierName": "示例精密制造厂",
+  "orderNo": "PO20261214001",
+  "warehouse": "一号仓库 · 待退区",
+  "sourceNo": "RK20261215001",
+  "handler": "示例采购员",
+  "currency": "人民币",
+  "items": [
+    {
+      "code": "A-01",
+      "name": "深沟球轴承",
+      "spec": "6204",
+      "unit": "个",
+      "quantity": "3",
+      "price": "30.00",
+      "amount": "90.00",
+      "taxRate": "13%",
+      "taxAmount": "11.70",
+      "reason": "外圈磕碰"
+    },
+    {
+      "code": "A-02",
+      "name": "轴承座",
+      "spec": "P204",
+      "unit": "件",
+      "quantity": "2",
+      "price": "40.00",
+      "amount": "80.00",
+      "taxRate": "13%",
+      "taxAmount": "10.40",
+      "reason": "孔距超差"
+    }
+  ],
+  "amount": "170.00",
+  "taxAmount": "22.10",
+  "totalAmount": "192.10",
+  "amountInWords": "壹佰玖拾贰元壹角",
+  "settlement": "供应商确认收货后冲减当期应付款。",
+  "remark": "按批次分箱，随货附检验报告及退货清单。"
+}

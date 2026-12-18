@@ -1,0 +1,91 @@
+[
+  {
+    "key": "documentNo",
+    "label": "工单号",
+    "type": "string"
+  },
+  {
+    "key": "workshop",
+    "label": "车间",
+    "type": "string"
+  },
+  {
+    "key": "productName",
+    "label": "产品",
+    "type": "string"
+  },
+  {
+    "key": "productCode",
+    "label": "产品编码",
+    "type": "string"
+  },
+  {
+    "key": "quantity",
+    "label": "计划数量（套）",
+    "type": "decimal"
+  },
+  {
+    "key": "dueDate",
+    "label": "完工日期",
+    "type": "date"
+  },
+  {
+    "key": "operations",
+    "label": "工序明细",
+    "type": "array",
+    "children": [
+      {
+        "key": "sequence",
+        "label": "序号",
+        "type": "string"
+      },
+      {
+        "key": "name",
+        "label": "工序名称",
+        "type": "string"
+      },
+      {
+        "key": "station",
+        "label": "工位",
+        "type": "string"
+      },
+      {
+        "key": "requirement",
+        "label": "工艺要求",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "key": "materials",
+    "label": "用料清单",
+    "type": "array",
+    "children": [
+      {
+        "key": "code",
+        "label": "物料编码",
+        "type": "string"
+      },
+      {
+        "key": "name",
+        "label": "物料名称",
+        "type": "string"
+      },
+      {
+        "key": "unit",
+        "label": "单位",
+        "type": "string"
+      },
+      {
+        "key": "quantity",
+        "label": "计划用量",
+        "type": "decimal"
+      }
+    ]
+  },
+  {
+    "key": "remark",
+    "label": "生产要求",
+    "type": "string"
+  }
+]

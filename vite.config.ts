@@ -1,7 +1,8 @@
 import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
-import { createAutoImportPlugin } from './vite.auto-import.config'
+import { createMockMiddleware } from './demo/mockServer'
+import { scenarios } from './demo/scenarios'
 
 export function resolveDeploymentBase(environment = process.env) {
   const configuredBase = environment.VITE_BASE_URL
@@ -21,7 +22,13 @@ export function resolveDeploymentBase(environment = process.env) {
 
 export default defineConfig({
   base: resolveDeploymentBase(),
-  plugins: [createAutoImportPlugin(), vue()],
+  plugins: [vue(), {
+    name: 'print-demo-api',
+    configureServer(server) {
+      if (!server.config.env.VITE_PRINT_API_BASE)
+        server.middlewares.use(createMockMiddleware(scenarios))
+    },
+  }],
   test: {
     css: false,
     server: {
@@ -31,7 +38,7 @@ export default defineConfig({
     },
   },
   server: {
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     port: 5173,
   },
   resolve: {
@@ -51,7 +58,7 @@ export default defineConfig({
           if (id.includes('node_modules/@codemirror') || id.includes('node_modules/codemirror')) {
             return 'editor-code'
           }
-          if (id.includes('node_modules/vue/') || id.includes('node_modules/pinia/')) {
+          if (id.includes('node_modules/vue/')) {
             return 'framework'
           }
         },

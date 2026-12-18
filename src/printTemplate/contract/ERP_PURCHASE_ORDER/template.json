@@ -1,0 +1,392 @@
+{
+  "panels": [
+    {
+      "index": 0,
+      "name": "采购订单",
+      "paperType": "A4",
+      "width": 210,
+      "height": 297,
+      "paperHeader": 18,
+      "paperFooter": 795,
+      "paperNumberDisabled": false,
+      "paperNumberLeft": 270,
+      "paperNumberTop": 810,
+      "paperNumberFormat": "第 ${paperNo} / ${paperCount} 页",
+      "printElements": [
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "采购订单",
+            "left": 30,
+            "top": 28,
+            "width": 535,
+            "height": 30,
+            "fontSize": 20,
+            "textAlign": "center",
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "hline",
+            "title": "横线"
+          },
+          "options": {
+            "left": 30,
+            "top": 71,
+            "width": 535,
+            "height": 1
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "订单编号",
+            "left": 30,
+            "top": 87,
+            "width": 242,
+            "height": 18,
+            "fontSize": 10,
+            "field": "documentNo"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "下单日期",
+            "left": 275,
+            "top": 87,
+            "width": 218,
+            "height": 18,
+            "fontSize": 10,
+            "field": "orderDate"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "供应商",
+            "left": 30,
+            "top": 113,
+            "width": 242,
+            "height": 18,
+            "fontSize": 10,
+            "field": "supplierName"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "交货日期",
+            "left": 275,
+            "top": 113,
+            "width": 218,
+            "height": 18,
+            "fontSize": 10,
+            "field": "deliveryDate"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "联系人",
+            "left": 30,
+            "top": 139,
+            "width": 242,
+            "height": 18,
+            "fontSize": 10,
+            "field": "contact"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "币种",
+            "left": 275,
+            "top": 139,
+            "width": 218,
+            "height": 18,
+            "fontSize": 10,
+            "field": "currency"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "qrcode",
+            "title": "二维码"
+          },
+          "options": {
+            "field": "documentNo",
+            "title": "单号",
+            "left": 500,
+            "top": 87,
+            "width": 62,
+            "height": 62,
+            "hideTitle": true
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "商品明细",
+            "left": 30,
+            "top": 175,
+            "width": 535,
+            "height": 18,
+            "fontSize": 12,
+            "fontWeight": "bold"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "table",
+            "title": "表格",
+            "editable": true,
+            "columnDisplayEditable": true,
+            "columnTitleEditable": true,
+            "columnResizable": true,
+            "columnAlignEditable": true,
+            "isEnableEditField": false,
+            "isEnableContextMenu": true,
+            "isEnableInsertColumn": true,
+            "isEnableDeleteColumn": true
+          },
+          "options": {
+            "left": 30,
+            "top": 198,
+            "width": 535,
+            "height": 80,
+            "field": "items",
+            "title": "商品明细",
+            "fontSize": 9,
+            "tableHeaderRowHeight": 26,
+            "tableBodyRowHeight": 24,
+            "tableHeaderRepeat": "repeat",
+            "columns": [
+              [
+                {
+                  "title": "编码",
+                  "field": "code",
+                  "width": 60,
+                  "columnId": "code",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "名称",
+                  "field": "name",
+                  "width": 95,
+                  "columnId": "name",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "规格",
+                  "field": "spec",
+                  "width": 65,
+                  "columnId": "spec",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "单位",
+                  "field": "unit",
+                  "width": 40,
+                  "columnId": "unit",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "数量",
+                  "field": "quantity",
+                  "width": 48,
+                  "columnId": "quantity",
+                  "align": "right",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "未税单价",
+                  "field": "price",
+                  "width": 64,
+                  "columnId": "price",
+                  "align": "right",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "未税金额",
+                  "field": "amount",
+                  "width": 67,
+                  "columnId": "amount",
+                  "align": "right",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "税率",
+                  "field": "taxRate",
+                  "width": 42,
+                  "columnId": "taxRate",
+                  "align": "left",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                },
+                {
+                  "title": "税额",
+                  "field": "taxAmount",
+                  "width": 54,
+                  "columnId": "taxAmount",
+                  "align": "right",
+                  "checked": true,
+                  "rowspan": 1,
+                  "colspan": 1
+                }
+              ]
+            ]
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "未税合计",
+            "left": 30,
+            "top": 296,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10,
+            "field": "amount"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "税额合计",
+            "left": 30,
+            "top": 320,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10,
+            "field": "taxAmount"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "价税合计（元）",
+            "left": 30,
+            "top": 344,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10,
+            "field": "totalAmount"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "人民币大写",
+            "left": 30,
+            "top": 368,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10,
+            "field": "amountInWords"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "交货要求",
+            "left": 30,
+            "top": 392,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10,
+            "field": "deliveryTerms"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "付款条件",
+            "left": 30,
+            "top": 416,
+            "width": 535,
+            "height": 18,
+            "fontSize": 10,
+            "field": "paymentTerms"
+          }
+        },
+        {
+          "printElementType": {
+            "type": "text",
+            "title": "文本"
+          },
+          "options": {
+            "title": "采购经办人                        审核人                        供应商签章",
+            "left": 30,
+            "top": 464,
+            "width": 535,
+            "height": 32,
+            "fontSize": 10
+          }
+        }
+      ]
+    }
+  ]
+}

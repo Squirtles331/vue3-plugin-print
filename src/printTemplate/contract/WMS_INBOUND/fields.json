@@ -1,0 +1,114 @@
+[
+  {
+    "key": "documentNo",
+    "label": "入库单号",
+    "type": "string"
+  },
+  {
+    "key": "stockDate",
+    "label": "入库日期",
+    "type": "date"
+  },
+  {
+    "key": "stockType",
+    "label": "入库类型",
+    "type": "string"
+  },
+  {
+    "key": "orderNo",
+    "label": "采购订单",
+    "type": "string"
+  },
+  {
+    "key": "supplierName",
+    "label": "供应商",
+    "type": "string"
+  },
+  {
+    "key": "warehouse",
+    "label": "仓库",
+    "type": "string"
+  },
+  {
+    "key": "handler",
+    "label": "经办人",
+    "type": "string"
+  },
+  {
+    "key": "carrierNo",
+    "label": "送货单号",
+    "type": "string"
+  },
+  {
+    "key": "items",
+    "label": "到货验收明细",
+    "type": "array",
+    "children": [
+      {
+        "key": "code",
+        "label": "编码",
+        "type": "string"
+      },
+      {
+        "key": "name",
+        "label": "物料名称",
+        "type": "string"
+      },
+      {
+        "key": "spec",
+        "label": "规格",
+        "type": "string"
+      },
+      {
+        "key": "batch",
+        "label": "批次",
+        "type": "string"
+      },
+      {
+        "key": "location",
+        "label": "库位",
+        "type": "string"
+      },
+      {
+        "key": "unit",
+        "label": "单位",
+        "type": "string"
+      },
+      {
+        "key": "planned",
+        "label": "应收数量",
+        "type": "decimal"
+      },
+      {
+        "key": "quantity",
+        "label": "实收数量",
+        "type": "decimal"
+      }
+    ]
+  },
+  {
+    "key": "lineCount",
+    "label": "物料种类",
+    "type": "decimal"
+  },
+  {
+    "key": "packageCount",
+    "label": "实收箱数",
+    "type": "decimal"
+  },
+  {
+    "key": "checkResult",
+    "label": "验收结论",
+    "type": "string"
+  },
+  {
+    "key": "handoverPlace",
+    "label": "卸货位置",
+    "type": "string"
+  },
+  {
+    "key": "remark",
+    "label": "备注",
+    "type": "string"
+  }
+]

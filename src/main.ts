@@ -1,9 +1,5 @@
+import { createApp } from 'vue'
 import App from './App.vue'
-import { registerPrintDesignerUi } from './print-designer/ui/index.js'
-import './styles/demo.scss'
-import './styles/library.scss'
+import './styles/demo.css'
 
-const app = createApp(App)
-app.use(createPinia())
-registerPrintDesignerUi(app)
-app.mount('#app')
+createApp(App).mount('#app')

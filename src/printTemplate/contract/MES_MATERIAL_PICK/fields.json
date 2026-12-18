@@ -1,0 +1,114 @@
+[
+  {
+    "key": "documentNo",
+    "label": "领料单号",
+    "type": "string"
+  },
+  {
+    "key": "pickDate",
+    "label": "领料日期",
+    "type": "date"
+  },
+  {
+    "key": "workOrderNo",
+    "label": "关联工单",
+    "type": "string"
+  },
+  {
+    "key": "workshop",
+    "label": "领用车间",
+    "type": "string"
+  },
+  {
+    "key": "product",
+    "label": "生产产品",
+    "type": "string"
+  },
+  {
+    "key": "productionQty",
+    "label": "计划产量（套）",
+    "type": "decimal"
+  },
+  {
+    "key": "warehouse",
+    "label": "发料仓库",
+    "type": "string"
+  },
+  {
+    "key": "team",
+    "label": "领用班组",
+    "type": "string"
+  },
+  {
+    "key": "materials",
+    "label": "生产用料明细",
+    "type": "array",
+    "children": [
+      {
+        "key": "code",
+        "label": "物料编码",
+        "type": "string"
+      },
+      {
+        "key": "name",
+        "label": "物料名称",
+        "type": "string"
+      },
+      {
+        "key": "spec",
+        "label": "规格",
+        "type": "string"
+      },
+      {
+        "key": "batch",
+        "label": "批次",
+        "type": "string"
+      },
+      {
+        "key": "location",
+        "label": "库位",
+        "type": "string"
+      },
+      {
+        "key": "unit",
+        "label": "单位",
+        "type": "string"
+      },
+      {
+        "key": "requested",
+        "label": "申领数量",
+        "type": "decimal"
+      },
+      {
+        "key": "quantity",
+        "label": "实发数量",
+        "type": "decimal"
+      }
+    ]
+  },
+  {
+    "key": "lineCount",
+    "label": "领料种类",
+    "type": "decimal"
+  },
+  {
+    "key": "shortageCount",
+    "label": "缺料种类",
+    "type": "decimal"
+  },
+  {
+    "key": "destination",
+    "label": "配送工位",
+    "type": "string"
+  },
+  {
+    "key": "reason",
+    "label": "领用用途",
+    "type": "string"
+  },
+  {
+    "key": "remark",
+    "label": "交接要求",
+    "type": "string"
+  }
+]

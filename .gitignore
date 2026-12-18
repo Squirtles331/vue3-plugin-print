@@ -4,7 +4,6 @@ node_modules/
 # Build output
 dist/
 demo-dist/
-docs-demo-dist/
 dist-ssr/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
@@ -33,3 +32,11 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Local host integration from the source project (private routes and backend notes)
+src/printTemplate/index.vue
+src/printTemplate/PrintTemplateDesign.vue
+src/printTemplate/components/PrintTemplateFormDialog.vue
+src/printTemplate/PROPERTY_AUDIT.txt
+src/printTemplate/contract/*.txt
+src/printTemplate/contract/openapi.yaml

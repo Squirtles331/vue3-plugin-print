@@ -1,0 +1,37 @@
+{
+  "documentNo": "LL20261215001",
+  "pickDate": "2026-12-15",
+  "workOrderNo": "MO20261214001",
+  "workshop": "精加工一车间",
+  "product": "传动轴总成",
+  "productionQty": "100",
+  "warehouse": "二号仓库 · 生产备料区",
+  "team": "机加一组",
+  "materials": [
+    {
+      "code": "M-01",
+      "name": "轴坯",
+      "spec": "Φ45 × 320",
+      "batch": "MJ261212A",
+      "location": "B-01-03",
+      "unit": "件",
+      "requested": "100",
+      "quantity": "100"
+    },
+    {
+      "code": "M-02",
+      "name": "轴承",
+      "spec": "6204",
+      "batch": "MJ261211B",
+      "location": "B-05-01",
+      "unit": "个",
+      "requested": "200",
+      "quantity": "200"
+    }
+  ],
+  "lineCount": "2",
+  "shortageCount": "0",
+  "destination": "精加工一车间 · CNC-01 备料架",
+  "reason": "传动轴总成首批生产，按工单定额一次领齐。",
+  "remark": "按批次清点并核对物料标识，剩余物料随工单办理退库。"
+}

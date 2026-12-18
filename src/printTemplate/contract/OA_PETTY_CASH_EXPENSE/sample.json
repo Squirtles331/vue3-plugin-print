@@ -1,0 +1,40 @@
+{
+  "documentNo": "BX20261214001",
+  "applyDate": "2026-12-14",
+  "applicantName": "张三",
+  "departmentName": "生产部",
+  "advanceNo": "JK20261201001",
+  "advanceAmount": "3000.00",
+  "items": [
+    {
+      "expenseDate": "2026-12-10",
+      "category": "交通费",
+      "description": "供应商现场验收",
+      "amount": "850.00"
+    },
+    {
+      "expenseDate": "2026-12-11",
+      "category": "住宿费",
+      "description": "出差住宿",
+      "amount": "1800.00"
+    }
+  ],
+  "approvals": [
+    {
+      "nodeName": "部门负责人",
+      "approverName": "李四",
+      "result": "同意",
+      "approvedAt": "2026-12-14 10:30:00"
+    },
+    {
+      "nodeName": "财务复核",
+      "approverName": "王五",
+      "result": "同意",
+      "approvedAt": "2026-12-14 14:10:00"
+    }
+  ],
+  "expenseAmount": "2650.00",
+  "amountInWords": "贰仟陆佰伍拾元整",
+  "refundAmount": "350.00",
+  "supplementAmount": "0.00"
+}

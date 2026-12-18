@@ -1,0 +1,46 @@
+{
+  "documentNo": "QJ20261215001",
+  "applyDate": "2026-12-15",
+  "applicantName": "示例员工",
+  "departmentName": "生产计划部",
+  "employeeNo": "DEMO-018",
+  "leaveType": "年休假",
+  "substitute": "示例计划员",
+  "balanceBefore": "5",
+  "periods": [
+    {
+      "date": "2026-12-21",
+      "startTime": "08:30",
+      "endTime": "17:30",
+      "breakHours": "1",
+      "hours": "8"
+    },
+    {
+      "date": "2026-12-22",
+      "startTime": "08:30",
+      "endTime": "17:30",
+      "breakHours": "1",
+      "hours": "8"
+    }
+  ],
+  "approvals": [
+    {
+      "step": "部门负责人",
+      "approver": "示例主管",
+      "opinion": "同意，已安排工作交接。",
+      "approvedAt": "2026-12-15 10:00"
+    },
+    {
+      "step": "人事复核",
+      "approver": "示例人事专员",
+      "opinion": "假期余额充足，准予休假。",
+      "approvedAt": "2026-12-15 11:30"
+    }
+  ],
+  "totalHours": "16",
+  "totalDays": "2",
+  "balanceAfter": "3",
+  "returnDate": "2026-12-23",
+  "reason": "使用年度休假额度，处理个人事务。",
+  "handover": "已移交本周排产清单，期间由代理人跟进工单进度。"
+}

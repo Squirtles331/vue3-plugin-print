@@ -1,0 +1,106 @@
+[
+  {
+    "key": "documentNo",
+    "label": "报销单号",
+    "type": "string"
+  },
+  {
+    "key": "applyDate",
+    "label": "申请日期",
+    "type": "date"
+  },
+  {
+    "key": "applicantName",
+    "label": "申请人",
+    "type": "string"
+  },
+  {
+    "key": "departmentName",
+    "label": "部门",
+    "type": "string"
+  },
+  {
+    "key": "advanceNo",
+    "label": "借款单号",
+    "type": "string"
+  },
+  {
+    "key": "advanceAmount",
+    "label": "借款金额（元）",
+    "type": "decimal"
+  },
+  {
+    "key": "items",
+    "label": "费用明细",
+    "type": "array",
+    "children": [
+      {
+        "key": "expenseDate",
+        "label": "费用日期",
+        "type": "date"
+      },
+      {
+        "key": "category",
+        "label": "费用类别",
+        "type": "string"
+      },
+      {
+        "key": "description",
+        "label": "用途",
+        "type": "string"
+      },
+      {
+        "key": "amount",
+        "label": "金额（元）",
+        "type": "decimal"
+      }
+    ]
+  },
+  {
+    "key": "approvals",
+    "label": "审批记录",
+    "type": "array",
+    "children": [
+      {
+        "key": "nodeName",
+        "label": "审批节点",
+        "type": "string"
+      },
+      {
+        "key": "approverName",
+        "label": "审批人",
+        "type": "string"
+      },
+      {
+        "key": "result",
+        "label": "审批意见",
+        "type": "string"
+      },
+      {
+        "key": "approvedAt",
+        "label": "审批时间",
+        "type": "datetime"
+      }
+    ]
+  },
+  {
+    "key": "expenseAmount",
+    "label": "报销金额（元）",
+    "type": "decimal"
+  },
+  {
+    "key": "amountInWords",
+    "label": "人民币大写",
+    "type": "string"
+  },
+  {
+    "key": "refundAmount",
+    "label": "应退金额（元）",
+    "type": "decimal"
+  },
+  {
+    "key": "supplementAmount",
+    "label": "应补金额（元）",
+    "type": "decimal"
+  }
+]

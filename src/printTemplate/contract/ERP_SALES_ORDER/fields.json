@@ -1,0 +1,114 @@
+[
+  {
+    "key": "documentNo",
+    "label": "订单编号",
+    "type": "string"
+  },
+  {
+    "key": "orderDate",
+    "label": "下单日期",
+    "type": "date"
+  },
+  {
+    "key": "customerName",
+    "label": "客户",
+    "type": "string"
+  },
+  {
+    "key": "deliveryDate",
+    "label": "交货日期",
+    "type": "date"
+  },
+  {
+    "key": "contact",
+    "label": "联系人",
+    "type": "string"
+  },
+  {
+    "key": "currency",
+    "label": "币种",
+    "type": "string"
+  },
+  {
+    "key": "items",
+    "label": "商品明细",
+    "type": "array",
+    "children": [
+      {
+        "key": "code",
+        "label": "编码",
+        "type": "string"
+      },
+      {
+        "key": "name",
+        "label": "名称",
+        "type": "string"
+      },
+      {
+        "key": "spec",
+        "label": "规格",
+        "type": "string"
+      },
+      {
+        "key": "unit",
+        "label": "单位",
+        "type": "string"
+      },
+      {
+        "key": "quantity",
+        "label": "数量",
+        "type": "decimal"
+      },
+      {
+        "key": "price",
+        "label": "未税单价",
+        "type": "decimal"
+      },
+      {
+        "key": "amount",
+        "label": "未税金额",
+        "type": "decimal"
+      },
+      {
+        "key": "taxRate",
+        "label": "税率",
+        "type": "string"
+      },
+      {
+        "key": "taxAmount",
+        "label": "税额",
+        "type": "decimal"
+      }
+    ]
+  },
+  {
+    "key": "amount",
+    "label": "未税合计",
+    "type": "decimal"
+  },
+  {
+    "key": "taxAmount",
+    "label": "税额合计",
+    "type": "decimal"
+  },
+  {
+    "key": "totalAmount",
+    "label": "价税合计（元）",
+    "type": "decimal"
+  },
+  {
+    "key": "amountInWords",
+    "label": "人民币大写",
+    "type": "string"
+  },
+  {
+    "key": "deliveryTerms",
+    "label": "交货要求",
+    "type": "string"
+  },
+  {
+    "key": "paymentTerms",
+    "label": "付款条件",
+    "type": "string"
+  }
+]

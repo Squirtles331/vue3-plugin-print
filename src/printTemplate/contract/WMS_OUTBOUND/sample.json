@@ -1,0 +1,37 @@
+{
+  "documentNo": "CK20261216001",
+  "stockDate": "2026-12-16",
+  "stockType": "销售出库",
+  "orderNo": "SO20261214001",
+  "customerName": "示例设备有限公司",
+  "warehouse": "一号仓库 · 标准件区",
+  "handler": "示例发货员",
+  "carrierNo": "WL20261216003",
+  "items": [
+    {
+      "code": "A-01",
+      "name": "深沟球轴承",
+      "spec": "6204",
+      "batch": "B261203-A",
+      "location": "A-01-02",
+      "unit": "个",
+      "planned": "20",
+      "quantity": "20"
+    },
+    {
+      "code": "A-02",
+      "name": "轴承座",
+      "spec": "P204",
+      "batch": "B261203-B",
+      "location": "A-02-01",
+      "unit": "件",
+      "planned": "10",
+      "quantity": "10"
+    }
+  ],
+  "lineCount": "2",
+  "packageCount": "3",
+  "checkResult": "品名、批次、规格与销售订单一致，封箱完毕。",
+  "handoverPlace": "示例设备有限公司 · 一号仓库收货台",
+  "remark": "请随货附产品合格证，签收后回传签字联。"
+}

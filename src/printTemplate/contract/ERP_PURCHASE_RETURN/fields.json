@@ -1,0 +1,129 @@
+[
+  {
+    "key": "documentNo",
+    "label": "退货单号",
+    "type": "string"
+  },
+  {
+    "key": "returnDate",
+    "label": "退货日期",
+    "type": "date"
+  },
+  {
+    "key": "supplierName",
+    "label": "供应商",
+    "type": "string"
+  },
+  {
+    "key": "orderNo",
+    "label": "原采购订单",
+    "type": "string"
+  },
+  {
+    "key": "warehouse",
+    "label": "退货仓库",
+    "type": "string"
+  },
+  {
+    "key": "sourceNo",
+    "label": "原入库单号",
+    "type": "string"
+  },
+  {
+    "key": "handler",
+    "label": "采购经办人",
+    "type": "string"
+  },
+  {
+    "key": "currency",
+    "label": "币种",
+    "type": "string"
+  },
+  {
+    "key": "items",
+    "label": "退货明细",
+    "type": "array",
+    "children": [
+      {
+        "key": "code",
+        "label": "编码",
+        "type": "string"
+      },
+      {
+        "key": "name",
+        "label": "名称",
+        "type": "string"
+      },
+      {
+        "key": "spec",
+        "label": "规格",
+        "type": "string"
+      },
+      {
+        "key": "unit",
+        "label": "单位",
+        "type": "string"
+      },
+      {
+        "key": "quantity",
+        "label": "退货数量",
+        "type": "decimal"
+      },
+      {
+        "key": "price",
+        "label": "未税单价",
+        "type": "decimal"
+      },
+      {
+        "key": "amount",
+        "label": "未税金额",
+        "type": "decimal"
+      },
+      {
+        "key": "taxRate",
+        "label": "税率",
+        "type": "string"
+      },
+      {
+        "key": "taxAmount",
+        "label": "税额",
+        "type": "decimal"
+      },
+      {
+        "key": "reason",
+        "label": "退货原因",
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "key": "amount",
+    "label": "未税合计（元）",
+    "type": "decimal"
+  },
+  {
+    "key": "taxAmount",
+    "label": "税额合计（元）",
+    "type": "decimal"
+  },
+  {
+    "key": "totalAmount",
+    "label": "价税合计（元）",
+    "type": "decimal"
+  },
+  {
+    "key": "amountInWords",
+    "label": "人民币大写",
+    "type": "string"
+  },
+  {
+    "key": "settlement",
+    "label": "结算方式",
+    "type": "string"
+  },
+  {
+    "key": "remark",
+    "label": "处理要求",
+    "type": "string"
+  }
+]
