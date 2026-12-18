@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 
@@ -105,6 +105,10 @@ try {
     'assert.throws(() => require.resolve("@squirtles331/vue3-plugin-print/legacy"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });',
   ].join('\n'))
   execFileSync(process.execPath, [checkFile], { cwd: consumerRoot, stdio: 'inherit' })
+  // Only the release workflow needs the exact tarball installed by this consumer.
+  if (process.env.RELEASE_TARBALL_PATH) {
+    copyFileSync(tarball, process.env.RELEASE_TARBALL_PATH, constants.COPYFILE_EXCL)
+  }
   console.log('Packed consumer build passed.')
 }
 finally {

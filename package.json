@@ -43,8 +43,7 @@
     "./style.css": "./dist/style.css"
   },
   "publishConfig": {
-    "access": "public",
-    "provenance": false
+    "access": "public"
   },
   "engines": {
     "node": ">=20"

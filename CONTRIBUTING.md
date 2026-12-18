@@ -16,3 +16,19 @@
 打印变化需要核对纸张大小、表格分页、条码和实际打印结果。自动化测试拦截打印调用，不能替代打印机验收。提交时注明影响范围、复现步骤、验证结果及限制。涉及界面时附本项目脱敏截图。请勿提交访问凭据、实际业务记录或无授权素材。
 
 安全问题请遵循[安全策略](SECURITY.md)。
+
+## 发布到 npm
+
+维护者在 `master` 上确认工作区干净、更新记录已提交，并用 `git remote -v` 核对远端。以下补丁版本示例中，`github` 指向 GitHub，`origin` 指向 Gitee。
+
+```bash
+npm version patch
+git push github master --follow-tags
+git push origin master --follow-tags
+```
+
+只有推送到 GitHub 的 `v*` 标签会触发 [npm 发布工作流](.github/workflows/publish-npm.yml)。标签必须与 `package.json` 的版本完全一致，例如版本 `2.0.1` 对应 `v2.0.1`。普通分支推送不会发布。
+
+验证任务运行 `npm run verify`，保留通过独立安装测试的安装包。发布任务校验下载内容后，通过 [npm 可信发布](https://docs.npmjs.com/trusted-publishers/) 获取短期凭据，上传原包并生成来源证明。授权绑定到 `Squirtles331/vue3-plugin-print` 的 `publish-npm.yml`。仓库迁移或工作流改名时需要同步更新 npm 端的绑定。
+
+发布后用 `npm view @squirtles331/vue3-plugin-print dist-tags --registry=https://registry.npmjs.org` 确认 `latest`。npm 处理新版本可能需要几分钟。

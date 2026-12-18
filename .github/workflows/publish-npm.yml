@@ -5,32 +5,59 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  publish:
+  verify:
+    if: github.repository == 'Squirtles331/vue3-plugin-print'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.15.0
           cache: npm
-          registry-url: https://registry.npmjs.org
-          always-auth: true
       - name: Install locked dependencies
         run: npm ci
-      - name: Verify package
-        run: npm run verify
       - name: Verify release tag matches package version
         run: npm run verify:release-tag
         env:
           RELEASE_TAG: ${{ github.ref_name }}
-      - name: Publish public package with npm token
-        run: npm publish --access public
+      - name: Verify and retain the tested package
+        run: npm run verify
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          RELEASE_TARBALL_PATH: ${{ runner.temp }}/package.tgz
+      - name: Upload tested tarball
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: verify
+    permissions:
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.15.0
+          package-manager-cache: false
+      - name: Download tested tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: npm-package
+          digest-mismatch: error
+      - name: Publish to npm with OIDC
+        run: npm publish ./package.tgz --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org
