@@ -1,86 +1,95 @@
+---
+description: 从源码打包 Vue3 Plugin Print，用 PrintTemplateStudio 在 Vue 3 页面中编辑、预览和试印销售订单。
+---
+
+<script setup>
+import SalesOrderFiles from '../.vitepress/theme/components/SalesOrderFiles.vue'
+</script>
+
 # 快速开始
 
-v2 使用 `vue-plugin-hiprint@0.0.62` 编辑、预览和打印 hiprint 原生模板。已有旧版模板的项目，请先阅读[从 v1 升级](/hiprint/migration)。
+把一张 A4 销售订单嵌入 Vue 3 页面，预览单号 `SO20261214001`，再试印一份 PDF。想先看效果，可以直接打开[业务示例](/playground)中的本地设计器。
 
-需要嵌入编辑器、导入模板或在本地试印时使用 `PrintTemplateStudio`。需要按单据类型加载草稿、发布模板并打印已发布版本时，使用 [`PrintBusinessStudio`](/hiprint/backend)。两者都从同一个包导入。
+Vue3 Plugin Print 基于 [vue-plugin-hiprint](https://github.com/CcSimple/vue-plugin-hiprint) `0.0.62`。上游提供模板设计、渲染和打印能力，本项目提供 Vue 3 组件、字段绑定界面和业务流程。参见[项目介绍](/hiprint/overview)。
 
 ## 安装
 
-使用 Node.js 20+ 和 Vue `^3.5.13`。建议在桌面版 Chrome 或 Edge 上设计和试印。
+准备 Node.js 20 及以上版本和一个使用 Vue `^3.5.13` 的项目。这里使用 v2，已有 v1 模板请先阅读[旧版迁移](/hiprint/migration)。
 
-在项目的 npm 源已有 v2 时，可以直接安装。
+从 [GitHub](https://github.com/Squirtles331/vue3-plugin-print) 或 [Gitee](https://gitee.com/songtonngxue/vue3-plugin-print) 获取源码。在仓库根目录启动演示，打开终端给出的地址即可看到销售订单。
 
 ```bash
-npm install @squirtles331/vue3-plugin-print@^2.0.0
+git clone https://github.com/Squirtles331/vue3-plugin-print.git
+cd vue3-plugin-print
+npm ci
+npm run dev
 ```
 
-要体验仓库中的最新代码，可从 [GitHub](https://github.com/Squirtles331/vue3-plugin-print) 或 [Gitee](https://gitee.com/songtonngxue/vue3-plugin-print) 获取源码，在仓库根目录运行 `npm ci` 和 `npm run dev`。要把这一版装进自己的 Vue 项目，可在仓库根目录执行以下命令。
+要在自己的 Vue 项目中使用，另开终端，在仓库根目录构建并打包。
 
 ```bash
 npm run build
 npm pack
 ```
 
-将生成的 `.tgz` 文件复制到业务项目根目录，再执行 `npm install ./squirtles331-vue3-plugin-print-2.0.0.tgz`。文件名以 `npm pack` 的实际输出为准。
+将生成的 `.tgz` 文件复制到 **Vue 项目根目录**，在该目录安装。文件名以 `npm pack` 的输出为准。
 
-组件包提供 Element Plus 控件。引入一次 `style.css` 即可加载设计器和控件样式。打印时会自动处理 `print-lock.css`，无需手动添加 jQuery 脚本或复制打印样式文件。设计器需要浏览器环境，SSR 项目请在客户端加载和挂载。
+```bash
+npm install ./squirtles331-vue3-plugin-print-2.0.0.tgz
+```
+
+::: details npm 源提供 v2 后，可直接安装
+```bash
+npm install @squirtles331/vue3-plugin-print@2
+```
+:::
 
 ## 在页面中使用
 
-把下面的代码放进 Vue 单文件组件。这个示例打开一张 A4 纸，纸上已有一个绑定到 `documentNo` 的文本元素。
+在 Vite 项目中新建 `SalesOrder.vue`，下载下面两个文件并放在组件所在目录。它们来自[销售订单示例](https://github.com/Squirtles331/vue3-plugin-print/tree/master/src/printTemplate/contract/ERP_SALES_ORDER)，分别保存 hiprint 模板和这张订单的数据。
+
+<SalesOrderFiles />
 
 ```vue
-<script setup>
+<script setup lang="ts">
+import type { HiprintTemplate, PrintData } from '@squirtles331/vue3-plugin-print'
 import { shallowRef } from 'vue'
-import { PrintTemplateStudio, makeEmptyTemplate } from '@squirtles331/vue3-plugin-print'
+import { PrintTemplateStudio } from '@squirtles331/vue3-plugin-print'
 import '@squirtles331/vue3-plugin-print/style.css'
+import salesOrder from './template.json'
+import sample from './sample.json'
 
-const order = shallowRef({ documentNo: 'SO-1001' })
-const initial = makeEmptyTemplate()
-initial.panels[0].printElements = [
-  {
-    printElementType: { type: 'text', title: '文本' },
-    options: {
-      title: '订单编号',
-      field: 'documentNo',
-      left: 30,
-      top: 30,
-      width: 240,
-      height: 24,
-      fontSize: 12,
-    },
-  },
-]
-const template = shallowRef(initial)
+const template = shallowRef<HiprintTemplate>(salesOrder)
+const order = shallowRef<PrintData>(sample)
 </script>
 
 <template>
   <PrintTemplateStudio
     v-model:template="template"
     v-model:runtime-data="order"
-    storage-key="sales-order"
+    storage-key="sales-order.v2"
     :height="760"
   />
 </template>
 ```
 
-1. 点击 **预览**，确认订单编号显示为 `SO-1001`。
-2. 返回编辑界面，拖动文本到合适的位置。选择 **保存 → 保存到浏览器**，为模板命名。
-3. 在预览窗口点击 **打印**，选择 A4、实际大小，关闭浏览器的页眉和页脚。建议先在打印对话框里另存为 PDF，检查位置和分页。
+在订单页面引入并挂载 `<SalesOrder />`，点击 **预览**。订单上应有单号 `SO20261214001`、两行商品和价税合计 `1130.00` 元。点击 **打印**，在浏览器中选择 A4 并另存为 PDF。下一步可[修改客户名称、核对明细并保存模板](/hiprint/design)。
 
-只有可信来源的模板和数据才适合交给 hiprint。模板可能包含 HTML 或格式化函数，解析 JSON 无法隔离其中的代码。请用脱敏样例试印。
+- 样式只需引入一次，已包含 Element Plus 样式。组件自动处理 `print-lock.css`，无需手动加载 jQuery。
+- 设计器依赖浏览器环境。使用 SSR 时，请在客户端加载并挂载组件。
+- 只加载可信模板和数据。模板可能包含 HTML 或格式化函数，解析 JSON 无法阻止其中的代码执行。
 
 ## 全局注册
 
-若多个页面都需要设计器，可以在 `main.js` 中注册插件并引入样式。插件会同时注册 `PrintTemplateStudio` 和 `PrintBusinessStudio`。页面中可省去 `PrintTemplateStudio` 的局部导入，仍需按需导入 `makeEmptyTemplate` 等函数。
+多个页面共用组件时，可以在 `main.ts` 注册插件并统一引入样式。此时页面可省去组件和样式的局部导入。
 
-```js
+```ts
 import { createApp } from 'vue'
-import App from './App.vue'
-import PrintTemplateStudioPlugin from '@squirtles331/vue3-plugin-print'
+import Vue3PluginPrint from '@squirtles331/vue3-plugin-print'
 import '@squirtles331/vue3-plugin-print/style.css'
+import App from './App.vue'
 
-createApp(App).use(PrintTemplateStudioPlugin).mount('#app')
+createApp(App).use(Vue3PluginPrint).mount('#app')
 ```
 
-接下来可[配置明细表并打印](/hiprint/design)，或查看[组件与函数 API](/hiprint/api)。
+插件会注册 `PrintTemplateStudio` 和 `PrintBusinessStudio`。前者用于编辑模板，后者可[对接业务接口、保存草稿和发布](/hiprint/backend)。订单详情页只需[接入打印按钮](/hiprint/print)时，可直接调用 `printTemplate`。完整参数见 [API](/hiprint/api)。

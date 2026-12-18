@@ -12,18 +12,32 @@ function resolveBase() {
   return '/'
 }
 
-const hiprintSidebar = [{
-  text: 'v2 · hiprint 设计器',
-  items: [
-    { text: '快速开始', link: '/hiprint/quick-start' },
-    { text: '设计与打印', link: '/hiprint/design' },
-    { text: '业务场景与后端接口', link: '/hiprint/backend' },
-    { text: '模板保存与加载', link: '/hiprint/storage' },
-    { text: '组件与函数 API', link: '/hiprint/api' },
-    { text: '从 v1 升级', link: '/hiprint/migration' },
-    { text: '在线演练场', link: '/playground' },
-  ],
-}]
+const hiprintSidebar = [
+  {
+    text: '入门',
+    items: [
+      { text: '项目介绍', link: '/hiprint/overview' },
+      { text: '快速开始', link: '/hiprint/quick-start' },
+      { text: '业务示例', link: '/playground' },
+    ],
+  },
+  {
+    text: '接入指南',
+    items: [
+      { text: '单据打印', link: '/hiprint/print' },
+      { text: '设计与打印', link: '/hiprint/design' },
+      { text: '模板存储', link: '/hiprint/storage' },
+      { text: '业务接口', link: '/hiprint/backend' },
+    ],
+  },
+  {
+    text: '参考',
+    items: [
+      { text: '组件与函数 API', link: '/hiprint/api' },
+      { text: '旧版迁移', link: '/hiprint/migration' },
+    ],
+  },
+]
 
 const releasesSidebar = [{
   text: '版本记录',
@@ -37,13 +51,14 @@ const releasesSidebar = [{
 }]
 
 export default defineConfig({
-  title: 'Vue3 打印模板设计器',
-  description: '@squirtles331/vue3-plugin-print 的 hiprint 设计器接入、业务单据、后端接口、浏览器打印和旧版迁移指南',
+  title: 'Vue3 Plugin Print',
+  description: '基于 vue-plugin-hiprint 的 Vue 3 业务打印组件。了解如何接入模板编辑、订单打印、草稿发布和后端接口。',
   lang: 'zh-CN',
   base: resolveBase(),
   head: [
-    ['meta', { name: 'theme-color', content: '#168c69' }],
-    ['meta', { name: 'keywords', content: 'Vue3,打印模板,打印设计器,浏览器打印,表格分页,标签打印' }],
+    ['link', { rel: 'icon', href: `${resolveBase()}logo.svg` }],
+    ['meta', { name: 'theme-color', content: '#087b6e' }],
+    ['meta', { name: 'keywords', content: 'Vue3,vue-plugin-hiprint,业务打印,打印模板,浏览器打印,单据打印' }],
   ],
   sitemap: {
     hostname: 'https://squirtles331.github.io/vue3-plugin-print/',
@@ -52,24 +67,17 @@ export default defineConfig({
   lastUpdated: true,
   themeConfig: {
     logo: '/logo.svg',
-    siteTitle: 'Vue3 打印模板设计器',
+    siteTitle: 'Vue3 Plugin Print',
     nav: [
-      { text: '开始使用', link: '/hiprint/quick-start' },
-      { text: '操作手册', link: '/hiprint/design' },
-      {
-        text: '开发者指南',
-        items: [
-          { text: '业务场景与后端接口', link: '/hiprint/backend' },
-          { text: '组件与函数 API', link: '/hiprint/api' },
-          { text: '模板保存与加载', link: '/hiprint/storage' },
-          { text: '从 v1 升级', link: '/hiprint/migration' },
-        ],
-      },
-      { text: '在线演练场', link: '/playground' },
-      { text: latestVersion, link: '/releases/' },
+      { text: '指南', link: '/hiprint/overview', activeMatch: '^/hiprint/(overview|quick-start|design|storage|print|migration)' },
+      { text: '业务示例', link: '/playground' },
+      { text: '后端接入', link: '/hiprint/backend' },
+      { text: 'API', link: '/hiprint/api' },
+      { text: latestVersion, link: '/releases/', activeMatch: '^/releases/' },
     ],
     sidebar: {
       '/hiprint/': hiprintSidebar,
+      '/playground': hiprintSidebar,
       '/releases/': releasesSidebar,
     },
     search: {
@@ -89,8 +97,8 @@ export default defineConfig({
       { icon: 'github', link: 'https://github.com/Squirtles331/vue3-plugin-print' },
     ],
     footer: {
-      message: 'Vue3 打印模板设计器 · MIT License',
-      copyright: 'Copyright 2026 songTongxue',
+      message: '设计、排版与打印由 <a href="https://github.com/CcSimple/vue-plugin-hiprint">vue-plugin-hiprint</a> 提供',
+      copyright: 'Vue3 Plugin Print · <a href="https://github.com/Squirtles331/vue3-plugin-print/blob/master/LICENSE">MIT</a> · <a href="https://github.com/Squirtles331/vue3-plugin-print/blob/master/THIRD_PARTY_NOTICES.md">第三方声明</a> · <a href="https://gitee.com/songtonngxue/vue3-plugin-print">Gitee</a>',
     },
     editLink: {
       pattern: 'https://github.com/Squirtles331/vue3-plugin-print/edit/master/docs/:path',

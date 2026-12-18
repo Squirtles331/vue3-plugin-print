@@ -4,8 +4,8 @@ import { createMockFetch } from '../demo/mock'
 import { scenarios } from '../demo/scenarios'
 import { createPrintApi, PrintApiError } from '../src/business/api'
 
-it('accepts the exact frontend and backend JSON printed in the README', async () => {
-  const samples = [...readFileSync('README.md', 'utf8').matchAll(/```json\r?\n([\s\S]+?)```/g)]
+it.each(['README.md', 'docs/hiprint/backend.md'])('accepts the scenario responses in %s', async (file) => {
+  const samples = [...readFileSync(file, 'utf8').matchAll(/```json(?: \[.*?\])?\r?\n([\s\S]+?)```/g)]
   expect(samples).toHaveLength(2)
   const client = createPrintApi('/api/print/', async input => Response.json(JSON.parse(samples[String(input).endsWith('/scenarios') ? 0 : 1]![1]!)))
   const [first] = await client.list()
