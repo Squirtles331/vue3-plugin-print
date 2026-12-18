@@ -6,14 +6,14 @@
 
 [**v2.0.0 · 基于 hiprint 的业务打印**](/releases/v2.0.0) 使用 `vue-plugin-hiprint` 设计、渲染和打印模板。Vue3 Plugin Print 提供 Vue 组件、业务字段绑定、草稿发布和正式单据查询。新接入可从[项目介绍](/hiprint/overview)或[快速开始](/hiprint/quick-start)读起。
 
-**`2.0.0` 是仓库中的源码版本号。** [npm 版本列表](https://www.npmjs.com/package/@squirtles331/vue3-plugin-print?activeTab=versions)展示可安装的版本。在业务项目根目录运行以下命令，可依次查看已安装版本和当前 npm 源提供的版本。
+[npm 版本列表](https://www.npmjs.com/package/@squirtles331/vue3-plugin-print?activeTab=versions)展示可安装的版本。在业务项目根目录运行以下命令，可依次查看已安装版本和当前 npm 源提供的版本。
 
 ```bash
 npm ls @squirtles331/vue3-plugin-print
 npm view @squirtles331/vue3-plugin-print versions --json
 ```
 
-若当前 npm 源尚未提供 v2，可按[快速开始](/hiprint/quick-start)从源码打包安装。
+若当前 npm 镜像尚未同步 v2，可按[快速开始](/hiprint/quick-start)从源码打包安装。
 
 ## 历史版本
 

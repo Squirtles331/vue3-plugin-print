@@ -56,7 +56,12 @@
 
 需要 Node.js 20+ 和 Vue `^3.5.13`。本文对应 **v2**，从旧版 `pages` 模板升级前请先备份并阅读[迁移指南](https://squirtles331.github.io/vue3-plugin-print/hiprint/migration)。
 
-如果 [npm](https://www.npmjs.com/package/@squirtles331/vue3-plugin-print) 上的最新版本仍为 0.x 或 1.x，请从源码打包。
+```bash
+npm install @squirtles331/vue3-plugin-print@2
+```
+
+<details>
+<summary>从源码打包安装（也适用于 npm 源尚未同步 v2 时）</summary>
 
 ```bash
 git clone https://github.com/Squirtles331/vue3-plugin-print.git
@@ -72,7 +77,7 @@ npm pack
 npm install ./squirtles331-vue3-plugin-print-2.0.0.tgz
 ```
 
-npm 提供 v2 后，可直接运行 `npm install @squirtles331/vue3-plugin-print@^2.0.0`。
+</details>
 
 ## 快速开始
 

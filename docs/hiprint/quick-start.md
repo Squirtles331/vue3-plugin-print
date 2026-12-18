@@ -16,6 +16,11 @@ Vue3 Plugin Print 基于 [vue-plugin-hiprint](https://github.com/CcSimple/vue-pl
 
 准备 Node.js 20 及以上版本和一个使用 Vue `^3.5.13` 的项目。这里使用 v2，已有 v1 模板请先阅读[旧版迁移](/hiprint/migration)。
 
+```bash
+npm install @squirtles331/vue3-plugin-print@2
+```
+
+::: details 运行仓库示例或从源码打包安装
 从 [GitHub](https://github.com/Squirtles331/vue3-plugin-print) 或 [Gitee](https://gitee.com/songtonngxue/vue3-plugin-print) 获取源码。在仓库根目录启动演示，打开终端给出的地址即可看到销售订单。
 
 ```bash
@@ -38,10 +43,6 @@ npm pack
 npm install ./squirtles331-vue3-plugin-print-2.0.0.tgz
 ```
 
-::: details npm 源提供 v2 后，可直接安装
-```bash
-npm install @squirtles331/vue3-plugin-print@2
-```
 :::
 
 ## 在页面中使用

@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-### 2.0.0
+## [2.0.0] - 2026-12-18
 
 - 默认设计器、模板预览和浏览器打印改用 vue-plugin-hiprint 0.0.62，保存原生 `panels` JSON。移除原有设计器和文档演示模块，旧模板需按[迁移指南](docs/hiprint/migration.md)重建。
 - 增加 `PrintBusinessStudio` 和 `createPrintApi`，支持版本冲突检测、草稿保存、发布及按单号读取正式版。
